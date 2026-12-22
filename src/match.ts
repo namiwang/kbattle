@@ -14,7 +14,7 @@ export type MatchLog = { config: Config; battlers: string[]; events: Event[] };
 
 /** In the order things happened. A decision is logged at the tick it was made, after that tick's snapshot. */
 export type Event =
-  | { kind: "Tick"; tick: number; snapshot: Snapshot }
+  | { kind: "Tick"; tick: number; snapshot: Snapshot; hits?: [by: string, target: string][] } // the bullets that hit in this step
   | { kind: "Decision"; tick: number; agent: string; observation: Observation; action?: Action; error?: string } // error: why it failed
   | { kind: "End"; tick: number; ranking: string[] };
 
@@ -56,7 +56,8 @@ export async function runMatch(config: Config, battlers: Battler[], onEvent?: (e
       }
     }
     state = step(state, actions);
-    emit({ kind: "Tick", tick: state.tick, snapshot: snapshot(state) });
+    const hits = state.recent.at(-1)!.hits.map(({ by, target }): [string, string] => [by, target]);
+    emit({ kind: "Tick", tick: state.tick, snapshot: snapshot(state), ...(hits.length > 0 && { hits }) });
     const ranking = ended(state);
     if (ranking) {
       emit({ kind: "End", tick: state.tick, ranking });

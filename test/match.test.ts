@@ -15,7 +15,7 @@ it("reference match A: map-1, seed 7, 16 bots, wanderer and camper alternating",
   const log = await runMatch({ seed: 7, map: "map-1" }, bots(Array.from({ length: 16 }, (_, i) => (i % 2 === 0 ? "wanderer" : "camper"))));
   expect(sha256(tickLines(log))).toBe("b741e8f1fb4ff19ab447623f9339853fa5739d3318169c65be02187cd9d25735");
   expect(log.events.at(-1)).toEqual({ kind: "End", tick: 1168, ranking: "a9 a1 a4 a15 a12 a3 a14 a13 a10 a8 a0 a6 a2 a11 a5 a7".split(" ") });
-  expect(sha256(JSON.stringify(log))).toBe("a17bf145dea033fd222cc0f55bc018bf3828fffc296ed34f75064968023c3768");
+  expect(sha256(JSON.stringify(log))).toBe("ffc704656597443c3b93bf1543cb9d7f181ea44fa20da4adf718a5326faeac6f");
 });
 
 it("reference match B: map-2, seed 3, 8 wanderers", async () => {

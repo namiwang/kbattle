@@ -61,7 +61,7 @@ export interface Bullet {
 /** What happened in one step that the world keeps nowhere else. `pos` and `from` are where the shooter stood in that step. */
 export interface TickFacts {
   shots: { agent: string; pos: Vec2 }[];
-  hits: { target: string; from: Vec2 }[];
+  hits: { target: string; from: Vec2; by: string }[];
   nearMisses: { target: string; from: Vec2 }[]; // bullets that passed within INCOMING_RADIUS_M without hitting
 }
 

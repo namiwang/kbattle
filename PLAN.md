@@ -45,14 +45,21 @@ its own Dynamic Worker, an isolate loaded from its text:
 - loaded by the hash of its text, so the same battler is one Dynamic
   Worker however many matches it plays.
 
-Types are stripped in the Worker by one dependency
-(`@cloudflare/worker-bundler` if it is light enough, else a stripper).
+Types are stripped in the Worker by sucrase.
+
+Found, under local workerd (wrangler 4.176): an RPC object pins its
+isolate (three fighters, 1,000 calls each, counts intact, 127 ms in
+all); `globalOutbound: null` stops `fetch`; `limits.cpuMs` is not
+enforced, and a battler that loops forever stalls the whole process. So
+on a local machine it is `pnpm match` that gives up on a match, from
+outside; the CPU limit is first seen working at step 6.
 
 Checks:
-- [ ] First, a spike: two Dynamic Workers, each holding a counter behind an RPC object, called 1,000 times in turn under `wrangler dev`, keep their counts apart and intact. If an RPC object does not pin its isolate, the whole match runs in one Dynamic Worker instead, and the plan says so here.
-- [ ] A bot match through the Worker gives the log pinned in step 1.
-- [ ] A battler that fetches, reads the clock, calls `Math.random` or loops forever does no harm: the match ends, the log says why that fighter stopped.
-- [ ] Text with no default export, or that does not compile, is refused before tick 0, with the reason.
+- [x] The spike: Dynamic Workers behind RPC objects keep their counts apart and intact.
+- [x] A bot match through the Worker gives the log pinned in step 1.
+- [x] A battler that fetches, reads the clock or calls `Math.random` finds none of them; one that throws fails that decision.
+- [x] Text with no default export, with an import, or that does not compile is refused before tick 0, with the reason.
+- [ ] A battler that loops forever: `pnpm match` gives up and says so (step 3); deployed, the CPU limit stops that fighter alone (step 6).
 
 ### 3. The author's loop
 `src/cli.ts`: `pnpm match` and `pnpm inspect` as BATTLER.md describes
@@ -82,9 +89,9 @@ are kept, what keeps the ladder from flooding.
 - Dynamic Workers need the Workers Paid plan ($5 a month) once
   deployed; local runs cost nothing. Past 1,000 a month, each distinct
   battler text costs $0.002 per day it is played.
-- Whether `limits.cpuMs` is enforced under local workerd is not
-  documented; step 2's endless-loop check answers it. If it is not, the
-  Worker gives up on a match after a wall-clock limit.
+- A battler is loaded by the hash of its text, so its isolate, and
+  whatever it keeps outside `create`, can outlive a match. A fresh
+  isolate per match would cost $0.002 per fighter.
 - Battlers in one match run in separate isolates but nothing stops two
   of one author from being written to cooperate.
 

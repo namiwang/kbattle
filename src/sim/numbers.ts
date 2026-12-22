@@ -38,12 +38,22 @@ export function roundTo(value: number, digits: number): number {
   return r === 0 ? 0 : r;
 }
 
-/** A fighter's own draws in [0, 1), from a seed mixed out of the match seed and its index: apart from the sim's. */
+/**
+ * A fighter's own draws in [0, 1), from a seed mixed out of the match seed and its index: apart from the sim's.
+ * splitmix32 again, written out: this function is also sent as text to where an outside battler runs, so it
+ * refers to nothing outside itself.
+ */
 export function fighterRandom(seed: number, index: number): () => number {
-  let rng = createRng(nextUint32(createRng((seed ^ Math.imul(index + 1, 0x9e3779b9)) >>> 0)).value);
-  return () => {
-    const draw = nextFloat(rng);
-    rng = draw.rng;
-    return draw.value;
+  let s = (seed ^ Math.imul(index + 1, 0x9e3779b9)) >>> 0;
+  const next = (): number => {
+    s = (s + 0x9e3779b9) >>> 0;
+    let t = s ^ (s >>> 16);
+    t = Math.imul(t, 0x21f0aaad);
+    t ^= t >>> 15;
+    t = Math.imul(t, 0x735a2d97);
+    t ^= t >>> 15;
+    return t >>> 0;
   };
+  s = next();
+  return () => next() / 4294967296;
 }

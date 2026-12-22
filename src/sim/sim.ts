@@ -132,7 +132,7 @@ export function step(state: WorldState, actions: Record<string, Partial<Action>>
     if (flight.victim) {
       const victim = flight.victim;
       victim.hp = Math.max(0, victim.hp - BULLET_DAMAGE);
-      facts.hits.push({ target: victim.id, from: from() });
+      facts.hits.push({ target: victim.id, from: from(), by: bullet.owner });
       if (victim.hp <= 0) {
         victim.alive = false;
         victim.deathTick = tick;
