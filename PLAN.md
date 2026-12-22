@@ -59,12 +59,13 @@ Checks:
 - [x] A bot match through the Worker gives the log pinned in step 1.
 - [x] A battler that fetches, reads the clock or calls `Math.random` finds none of them; one that throws fails that decision.
 - [x] Text with no default export, with an import, or that does not compile is refused before tick 0, with the reason.
-- [ ] A battler that loops forever: `pnpm match` gives up and says so (step 3); deployed, the CPU limit stops that fighter alone (step 6).
+- [x] A battler that loops forever: `pnpm match` gives up after 60 s and says so (by hand).
+- [ ] Deployed, the CPU limit stops that fighter alone (step 6).
 
 ### 3. The author's loop
 `src/cli.ts`: `pnpm match` and `pnpm inspect` as BATTLER.md describes
 them, over the Worker.
-- [ ] Tests of the text each command prints, from one pinned log.
+- [x] Tests of the text each command prints.
 - [ ] By hand, once: a coding agent in a fresh checkout, told only "read BATTLER.md and write a battler that wins", ends with one whose mean place over 20 seeds beats `wanderer`'s. What it tripped on is fixed in BATTLER.md or the commands.
 
 ### 4. The page

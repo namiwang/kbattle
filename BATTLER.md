@@ -59,8 +59,9 @@ type Action = {
   match plays the same twice.
 - If you throw, or answer something that is not an Action, your fighter
   keeps doing what it was doing.
-- A fighter has 2 s of CPU per match, far more than a simple battler
-  uses. One that spends it fails every decision from then on.
+- Keep what you remember inside `create`. A decision should take well
+  under a millisecond: a fighter has 2 s of CPU for a whole match, and
+  on your own machine a match that has not ended in 60 s is given up.
 
 `src/bots.ts` holds two battlers to read and to beat: `wanderer` roams
 and shoots what it sees, `camper` holds a corner and moves when hit.
@@ -68,18 +69,19 @@ and shoots what it sees, `camper` holds a corner and moves when hit.
 ## The loop
 
 ```sh
-pnpm match my.ts                    # my.ts among 15 bots, map-1, seed 0
-pnpm match my.ts*2 bot/camper*6     # name the field yourself, 2 to 16 fighters
-pnpm match my.ts --seeds 20         # seeds 0 to 19 on both maps: mean place per battler, your worst matches
-pnpm match my.ts --seed 7 --log out.json
+pnpm install                        # once
+pnpm match my.ts                    # my.ts as a0 among 15 bots, map-1, seed 0
+pnpm match my.ts*2 bot/camper*6     # or name the whole field, 2 to 16 fighters
+pnpm match my.ts --seeds 20         # seeds 0 to 19 on both maps: a line per battler, and your worst matches
+pnpm match my.ts --map map-2 --seed 7 --log out.json
 pnpm inspect out.json a0 --from 200 --to 400
 ```
 
 `match` prints the ranking and, per fighter, kills, damage dealt and
 taken, failed decisions and who killed it. `inspect` prints one
-fighter decision by decision: what it saw, what it answered, its note,
-and what happened to it since. Write notes: they are how you find out
-why you lost.
+fighter decision by decision: what happened to it since the last one,
+what it saw, what it did, its note. Write notes: they are how you find
+out why you lost.
 
-To watch a match, open the page (`pnpm dev`) and drop in the log, or
-paste the battler.
+`examples/first.ts` is a battler to start from. To watch a match, run
+`pnpm dev`, open the page and drop in the log.

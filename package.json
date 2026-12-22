@@ -10,7 +10,8 @@
     "test": "vitest run",
     "build": "tsc --noEmit",
     "dev": "vite",
-    "match": "node src/cli.ts"
+    "match": "node src/cli.ts match",
+    "inspect": "node src/cli.ts inspect"
   },
   "devDependencies": {
     "@types/node": "^22.20.5",
