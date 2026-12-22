@@ -5,26 +5,35 @@
   <title>abarena</title>
   <style>
     body { margin: 0; display: flex; gap: 16px; padding: 16px; font: 13px/1.4 system-ui, sans-serif; background: #111; color: #ddd; }
-    aside { width: 300px; display: flex; flex-direction: column; gap: 10px; }
+    aside { width: 340px; display: flex; flex-direction: column; gap: 10px; }
     label { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-    input, select, button { font: inherit; background: #222; color: #ddd; border: 1px solid #444; padding: 3px 6px; }
+    input, select, button, textarea { font: inherit; background: #222; color: #ddd; border: 1px solid #444; padding: 3px 6px; }
     input[type=number] { width: 70px; }
+    textarea { height: 140px; font: 11px/1.3 ui-monospace, monospace; white-space: pre; resize: vertical; }
     button { cursor: pointer; }
     main { display: flex; flex-direction: column; gap: 8px; }
     canvas { background: #1b1d1f; cursor: crosshair; }
     #scrub { width: 640px; }
-    pre { margin: 0; white-space: pre-wrap; background: #1b1d1f; padding: 8px; max-height: 360px; overflow: auto; }
+    pre { margin: 0; white-space: pre-wrap; background: #1b1d1f; padding: 8px; max-height: 300px; overflow: auto; }
     .row { display: flex; gap: 8px; align-items: center; }
+    .bad { color: #f66; }
   </style>
 </head>
 <body>
   <aside>
-    <b>abarena — bot playground</b>
+    <b>abarena</b>
     <label>map <select id="map"></select></label>
     <label>seed <input id="seed" type="number" min="0" placeholder="random" /></label>
     <label>wanderers <input id="wanderers" type="number" min="0" max="16" value="8" /></label>
     <label>campers <input id="campers" type="number" min="0" max="16" value="8" /></label>
-    <button id="run">Run</button>
+    <label>your battler <input id="mine" type="number" min="0" max="16" value="0" /></label>
+    <textarea id="source" spellcheck="false" placeholder="Paste a battler here, or drop its .ts file on the page. See BATTLER.md."></textarea>
+    <div class="row">
+      <button id="run">Run</button>
+      <button id="open">Open a log</button>
+      <button id="save">Save the log</button>
+    </div>
+    <small>Drop a log from <code>pnpm match --log</code> on the page to watch it.</small>
     <div id="result"></div>
     <b>selected fighter</b> <small>(click one on the map)</small>
     <pre id="panel">—</pre>

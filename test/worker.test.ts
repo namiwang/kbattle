@@ -2,14 +2,14 @@
 
 import { createHash } from "node:crypto";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { unstable_startWorker } from "wrangler";
 import type { MatchLog } from "../src/match.ts";
+import { startRunner } from "../src/runner.ts";
 import { fighterRandom } from "../src/sim/numbers.ts";
 import type { MatchRequest } from "../src/worker.ts";
 
-let worker: Awaited<ReturnType<typeof unstable_startWorker>>;
+let worker: Awaited<ReturnType<typeof startRunner>>;
 beforeAll(async () => {
-  worker = await unstable_startWorker({ config: "wrangler.jsonc", dev: { server: { port: 0 }, inspector: false, logLevel: "error" } });
+  worker = await startRunner();
 }, 30_000);
 afterAll(() => worker.dispose());
 

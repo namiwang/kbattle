@@ -62,8 +62,7 @@ async function match(args: string[]): Promise<void> {
   if (battlers.length < 2 || battlers.length > 16) fail(`a match takes 2 to 16 fighters, not ${battlers.length}`);
   const focus = battlers.find((b) => b.source !== undefined)?.name;
 
-  const { unstable_startWorker } = await import("wrangler");
-  const worker = await unstable_startWorker({ config: new URL("../wrangler.jsonc", import.meta.url).pathname, dev: { server: { port: 0 }, inspector: false, logLevel: "error" } });
+  const worker = await (await import("./runner.ts")).startRunner();
   const play = async (map: string, seed: number): Promise<MatchLog> => {
     const request: MatchRequest = { config: { seed, map }, battlers };
     const gaveUp = new Promise<never>((_, no) => setTimeout(() => no(new Error(`${map}, seed ${seed} did not end in ${GIVE_UP_MS / 1000} s: a battler loops forever`)), GIVE_UP_MS).unref());

@@ -25,6 +25,7 @@ src/sim/        the world: step, perceive, geometry, maps, numbers
 src/bots.ts     wanderer and camper
 src/match.ts    runMatch and the log
 src/worker.ts   the one runner, a Cloudflare Worker: each outside battler in a sandbox of its own
+src/runner.ts   the runner on this machine, under local workerd
 src/report.ts   what a log says, as text
 src/cli.ts      pnpm match, pnpm inspect
 src/web/        the page: paste a battler, watch the replay
@@ -41,4 +42,5 @@ pnpm install
 pnpm test
 pnpm build    # typecheck
 pnpm match    # see BATTLER.md
+pnpm dev      # the page
 ```

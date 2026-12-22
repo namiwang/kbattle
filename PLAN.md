@@ -70,9 +70,10 @@ them, over the Worker.
 
 ### 4. The page
 The first page plus two things: paste or drop a battler, open a log.
-The page runs nothing: it posts to the Worker and plays the log that
-comes back.
-- [ ] By hand, under `wrangler dev`: the page opens on a bot match, playing; paste a battler, run, select its fighter, scrub, read its notes; open a log from `pnpm match`.
+The page runs nothing: it posts to the runner and plays the log that
+comes back. `pnpm dev` is Vite with the runner behind `/match`.
+- [x] Under `pnpm dev` the page is served, `/match` plays a pasted battler and refuses a broken one with the reason (by request, not by eye).
+- [ ] By hand in a browser: the page opens on a bot match, playing; paste a battler, run, select its fighter, scrub, read its notes; drop a log from `pnpm match --log`.
 
 ## Next
 
