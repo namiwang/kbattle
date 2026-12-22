@@ -11,14 +11,29 @@ around the edge with 100 HP and one gun. The last one alive wins; after
 
 - x runs right, y down. Facings are degrees, 0° is +x, clockwise.
 - A tick is 50 ms. You decide every 10 ticks, twice a second, and your
-  action holds until your next one.
-- You walk 5 m/s and turn 180°/s. Obstacles block movement, bullets and
-  sight.
-- The gun fires once every 0.5 s the way you face. A bullet flies
-  60 m/s, strays up to 3° and costs 20 HP: lead a moving target.
+  action holds until your next one. In a tick everyone turns, then
+  moves, then fires.
+- A fighter is a circle of radius 0.5 m, and spawns facing the middle
+  of the map. Its neighbours can be as near as 9 m.
+- You walk 5 m/s. Obstacles and the map's edge block movement, bullets
+  and sight; walking into one you slide along it, or stop. Fighters do
+  not block each other.
+- You turn 180°/s: `left` or `right` held for one decision is 90°, no
+  less. `face_target` is the only fine aim: it picks the nearest enemy
+  you see as the action lands and turns toward where it stands, 9° a
+  tick, for as long as it is within 60 m in line of sight. It does not
+  lead. With nobody in sight it does nothing.
+- The gun fires once every 0.5 s, the way you face after that tick's
+  turn. A bullet flies 60 m/s, strays up to 3° either side and costs
+  20 HP.
 - You see enemies within 45° of your facing and 60 m, in line of sight.
-- You hear, through walls, shots within 80 m and footsteps within 15 m.
-- You feel bullets that hit you or pass within 2 m.
+- You hear, through walls, others' shots of the last 10 ticks within
+  80 m, and within 15 m the steps of those who moved in the last tick.
+  Who stands still is silent.
+- You feel bullets that hit you or pass within 2 m: one entry per
+  bullet, hits first, each the bearing of where its shooter stands.
+- Ranking: the living by kills, then HP; then the dead, the later death
+  first, then kills.
 
 ## The contract
 
@@ -51,7 +66,8 @@ type Action = {
 
 - `create` is called once per fighter; what it returns is called at
   every decision until the fighter dies. Remember in the closure.
-- An observation covers the 10 ticks since the last one.
+- An observation covers the 10 ticks since the last one. Bearings are
+  whole degrees and `dist` whole meters.
 - One file. No imports. TypeScript that erases to JavaScript: no enums,
   no namespaces.
 - Your code runs alone in a sandbox: no network, no files, no clock,
@@ -64,7 +80,8 @@ type Action = {
   on your own machine a match that has not ended in 60 s is given up.
 
 `src/bots.ts` holds two battlers to read and to beat: `wanderer` roams
-and shoots what it sees, `camper` holds a corner and moves when hit.
+and shoots what it sees, `camper` holds a corner of the map and moves when hit. Both aim with
+`face_target`.
 
 ## The loop
 
@@ -78,10 +95,15 @@ pnpm inspect out.json a0 --from 200 --to 400
 ```
 
 `match` prints the ranking and, per fighter, kills, damage dealt and
-taken, failed decisions and who killed it. `inspect` prints one
-fighter decision by decision: what happened to it since the last one,
-what it saw, what it did, its note. Write notes: they are how you find
-out why you lost.
+taken, failed decisions and who killed it; under the table, the first
+error of a battler that failed. `inspect` prints one fighter, yours or
+any other, decision by decision: what happened to it since the last
+one, what it saw, what it did, its note. `--from` and `--to` are ticks.
+Write notes: they are how you find out why you lost.
+
+Twenty seeds are noisy: half a place of difference means nothing. A
+series is cheap, `--seeds 250` takes some 20 s. `pnpm match` starts a
+local server (workerd) for the sandbox, so it needs to open a port.
 
 `examples/first.ts` is a battler to start from. To watch a match, run
 `pnpm dev`, open the page and drop in the log.

@@ -10,6 +10,7 @@
     "test": "vitest run",
     "build": "tsc --noEmit",
     "dev": "vite",
+    "deploy": "vite build && wrangler deploy --assets dist",
     "match": "node src/cli.ts match",
     "inspect": "node src/cli.ts inspect"
   },

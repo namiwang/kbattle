@@ -41,11 +41,23 @@ export function rows(log: MatchLog): Row[] {
   return end.ranking.map(row);
 }
 
+/** The first failed decision of each battler that has one, a line each: a battler that crashes must not pass for a weak one. */
+function failures(logs: MatchLog[]): string {
+  const first = new Map<string, string>();
+  for (const log of logs) {
+    for (const e of log.events) {
+      const battler = e.kind === "Decision" && e.error !== undefined ? log.battlers[Number(e.agent.slice(1))]! : undefined;
+      if (battler !== undefined && !first.has(battler)) first.set(battler, `\n${battler} first failed as ${(e as Decision).agent} at tick ${e.tick}, ${log.config.map}, seed ${log.config.seed}: ${(e as Decision).error}`);
+    }
+  }
+  return [...first.values()].join("");
+}
+
 /** One match: how it ended and a line per fighter. */
 export function matchText(log: MatchLog): string {
   const lines = rows(log).map((r) => [r.place, r.id, r.battler, r.kills, r.dealt, r.taken, r.failed, r.end]);
   const { config } = log;
-  return `${config.map}, seed ${config.seed}: ended at ${seconds(log.events.at(-1)!.tick)}\n` + table([["#", "id", "battler", "kills", "dealt", "taken", "failed", "end"], ...lines]);
+  return `${config.map}, seed ${config.seed}: ended at ${seconds(log.events.at(-1)!.tick)}\n` + table([["#", "id", "battler", "kills", "dealt", "taken", "failed", "end"], ...lines]) + failures([log]);
 }
 
 /** Many matches: a line per battler, best mean place first, then the worst matches of `focus`. */
@@ -62,7 +74,7 @@ export function seriesText(logs: MatchLog[], focus?: string): string {
   let text = `${logs.length} matches\n` + table([["battler", "fighters", "mean place", "wins", "kills", "dealt", "taken", "failed"], ...body]);
   const worst = all.filter(({ row }) => row.battler === focus).sort((a, b) => b.row.place - a.row.place).slice(0, 3); // prettier-ignore
   if (worst.length > 0) text += `\nworst for ${focus}:\n` + worst.map(({ row, log }) => `  place ${row.place} as ${row.id}, ${row.end}: --map ${log.config.map} --seed ${log.config.seed}`).join("\n");
-  return text;
+  return text + failures(logs);
 }
 
 /** One fighter from tick `from` to tick `to`: at each decision what happened since the last, what it saw, what it did. */

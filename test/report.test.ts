@@ -20,7 +20,8 @@ it("one match: the ranking with kills, damage, failed decisions and how each fig
     1  a1  bot/camper        2    200     60       0  alive, 40 hp
     2  a3  faulty.ts         0      0    100      27  killed by a1 at 106.2 s
     3  a0  bot/wanderer      1    160    100       0  killed by a1 at 61.8 s
-    4  a2  bot/wanderer      0      0    100       0  killed by a0 at 15.4 s"
+    4  a2  bot/wanderer      0      0    100       0  killed by a0 at 15.4 s
+    faulty.ts first failed as a3 at tick 1860, map-2, seed 4: ouch"
   `);
 });
 
@@ -33,7 +34,8 @@ it("many matches: a line per battler, best mean place first, and the worst match
     bot/wanderer         4  3.00           0  0.75     110    100       0
     worst for faulty.ts:
       place 4 as a3, killed by a2 at 5.3 s: --map map-2 --seed 5
-      place 2 as a3, killed by a1 at 106.2 s: --map map-2 --seed 4"
+      place 2 as a3, killed by a1 at 106.2 s: --map map-2 --seed 4
+    faulty.ts first failed as a3 at tick 1860, map-2, seed 4: ouch"
   `);
 });
 

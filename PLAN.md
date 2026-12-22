@@ -66,7 +66,8 @@ Checks:
 `src/cli.ts`: `pnpm match` and `pnpm inspect` as BATTLER.md describes
 them, over the Worker.
 - [x] Tests of the text each command prints.
-- [ ] By hand, once: a coding agent in a fresh checkout, told only "read BATTLER.md and write a battler that wins", ends with one whose mean place over 20 seeds beats `wanderer`'s. What it tripped on is fixed in BATTLER.md or the commands.
+- [x] A coding agent in a fresh checkout, told only "read BATTLER.md and write a battler that wins" and kept away from `src`, ended at mean place 5.17 over 20 seeds on both maps (`camper` 8.68, `wanderer` 8.76) in 34 command runs. What it had to find by experiment is now in BATTLER.md (the body's radius, the order within a tick, the 90° turn, what `face_target` does, what `incoming` and `heard` hold, the ranking), and `match` prints a battler's first error.
+- Asked for and not built: a spread of places per battler, per-shot outcomes in `inspect`, a text map of a tick, an A/B of two battlers on the same seeds, a type check of the file.
 
 ### 4. The page
 The first page plus two things: paste or drop a battler, open a log.
