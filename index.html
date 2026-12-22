@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>abarena</title>
+  <style>
+    body { margin: 0; display: flex; gap: 16px; padding: 16px; font: 13px/1.4 system-ui, sans-serif; background: #111; color: #ddd; }
+    aside { width: 300px; display: flex; flex-direction: column; gap: 10px; }
+    label { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    input, select, button { font: inherit; background: #222; color: #ddd; border: 1px solid #444; padding: 3px 6px; }
+    input[type=number] { width: 70px; }
+    button { cursor: pointer; }
+    main { display: flex; flex-direction: column; gap: 8px; }
+    canvas { background: #1b1d1f; cursor: crosshair; }
+    #scrub { width: 640px; }
+    pre { margin: 0; white-space: pre-wrap; background: #1b1d1f; padding: 8px; max-height: 360px; overflow: auto; }
+    .row { display: flex; gap: 8px; align-items: center; }
+  </style>
+</head>
+<body>
+  <aside>
+    <b>abarena — bot playground</b>
+    <label>map <select id="map"></select></label>
+    <label>seed <input id="seed" type="number" min="0" placeholder="random" /></label>
+    <label>wanderers <input id="wanderers" type="number" min="0" max="16" value="8" /></label>
+    <label>campers <input id="campers" type="number" min="0" max="16" value="8" /></label>
+    <button id="run">Run</button>
+    <div id="result"></div>
+    <b>selected fighter</b> <small>(click one on the map)</small>
+    <pre id="panel">—</pre>
+  </aside>
+  <main>
+    <canvas id="view" width="640" height="640"></canvas>
+    <input id="scrub" type="range" min="0" value="0" />
+    <div class="row">
+      <button id="play">Pause</button>
+      <label>speed <select id="speed"><option>1</option><option>2</option><option selected>4</option><option>8</option></select></label>
+      <span id="clock"></span>
+      <small>space: play/pause · ←/→: one decision</small>
+    </div>
+  </main>
+  <script type="module" src="/src/web/main.ts"></script>
+</body>
+</html>

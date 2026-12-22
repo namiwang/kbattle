@@ -1,51 +1,94 @@
 # abarena — plan
 
-What is built and what is next. A step is done when its checks pass;
-`pnpm test` and `pnpm build` pass at every commit. The design is in
-[DESIGN.md](DESIGN.md).
+A step is done when its checks pass; `pnpm test` and `pnpm build` pass
+at every commit. [BATTLER.md](BATTLER.md) is the contract: where the
+code and it disagree, one of them is wrong.
+
+Before: models played the fighters (0ac8a95 and earlier). Now code
+does, and the code base shrinks to what that needs.
 
 ## Now
 
-### 1. One package
-`platform/`, `kits/`, `arenas/`, the workspace and ESLint go. What is
-kept (the sim, perception, the two bots, the two maps, the match loop)
-lives in `src/core` and `src/arenas/battle-royale` with the shapes and
-rules of DESIGN.md. Nothing of the old page, the Anthropic adapter or
-the Worker is carried over; git has them. Until the page exists,
-`pnpm build` is the typecheck.
-- [x] The two reference bot matches play out tick for tick as before the move; then the hash of the new log is pinned in a test.
-- [x] A scripted match (a planner, a replan, a failed call, a late actor, a first call that fails, a Stop) logs what DESIGN's Match section says, and the same on a second run.
-- [x] Under fake timers a real-time match keeps the clock, lands a slow answer late, and stops within a tick.
-- [x] `pnpm match` runs a bot match and prints its ranking; `pnpm match log.json` also writes the log.
+### 1. Battlers, and less of everything
+- The first page (index.html, src/web) is committed as it is.
+- Gone: `Model`, `Agent`, `Question`, planner, plan, prompt, real time,
+  usage, probabilities; the `Arena` interface and `src/core`, since
+  there is one game.
+- `src/match.ts` is `runMatch(config, battlers)`, some 50 lines. It
+  awaits each decision, so a battler may answer from elsewhere. The log
+  is `{ config, battlers, events }` with Tick, Decision and End.
+- The bots are battlers on BATTLER.md's contract and nothing else.
+- Tests keep the sim's scenes and goldens; the loop's tests are written
+  anew, a handful.
 
-### 2. Models
-The decision and chat adapters and the model list.
-- [ ] Each adapter passes its tests against a fake `fetch`: the request it sends, a good reply, a refused answer, a reply that is not JSON, an error status.
+Checks:
+- [ ] The two reference bot matches give the same snapshot at every tick and the same ranking as at 0ac8a95; then the new log's hash is pinned.
+- [ ] A match with a battler that throws, one that answers nonsense and one that notes logs each as BATTLER.md says, and the same on a second run.
+- [ ] The page plays a bot match as before.
+- [ ] `src` and `test` together are under 1,500 lines (2,175 today).
 
-### 3. The page
-Agents, Run, the replay, the timeline, the panel and the result, as
-DESIGN.md describes them.
-- [ ] Node tests of the page's view functions: from a log cut at any tick, the frame, the panel of a fighter, the timeline bars, a row's result.
-- [ ] By hand in a browser: the page opens on a bot match, playing; select a fighter, pause, scrub, read the panel.
-- [ ] A scripted planner that answers after 3 s: the match keeps real time, is drawn while it runs, the plan lands as a bar, Stop ends it, the log downloads and opens again.
-- [ ] A model that refuses the key ends the match, and the page says why.
+### 2. One runner: a Worker
+Every match with outside code runs in one place, the same on the
+author's machine and online: a Cloudflare Worker (`src/worker.ts`),
+local under `wrangler dev` (workerd), which `pnpm match` starts by
+itself. `POST /match` takes a config and battlers, each a bot's name or
+source text, and returns the log.
 
-## Next (needs an OpenRouter key or a local Ollama)
+The sim and the bots run in the Worker. Each outside battler runs in
+its own Dynamic Worker, an isolate loaded from its text:
+- no network (`globalOutbound: null`), nothing in `env`;
+- a CPU limit for the whole match (`limits.cpuMs`); a fighter that
+  spends it stands as it is and is asked nothing more;
+- a wrapper module takes `Math.random` and `Date` away, hands the
+  battler `init.random`, and returns an RPC object whose `decide` the
+  match calls, so the fighter's memory stays in one isolate;
+- loaded by the hash of its text, so the same battler is one Dynamic
+  Worker however many matches it plays.
 
-### 4. First real match
-- [ ] A decision-model actor with a chat-model planner plays from the page.
-- [ ] Measured from the page, per model: time per call (median, p95), failed calls, tokens and cost.
-- [ ] The default match, two fighters with a planner and two without among four bots, over five seeds: mean place and cost per fighter, written into the README whichever way they fall.
-- [ ] The model list holds only ids that answered.
-- [ ] The log of one such match ships with the page as its opening replay.
+Types are stripped in the Worker by one dependency
+(`@cloudflare/worker-bundler` if it is light enough, else a stripper).
 
-### 5. Online
-- [ ] The static page is deployed.
+Checks:
+- [ ] First, a spike: two Dynamic Workers, each holding a counter behind an RPC object, called 1,000 times in turn under `wrangler dev`, keep their counts apart and intact. If an RPC object does not pin its isolate, the whole match runs in one Dynamic Worker instead, and the plan says so here.
+- [ ] A bot match through the Worker gives the log pinned in step 1.
+- [ ] A battler that fetches, reads the clock, calls `Math.random` or loops forever does no harm: the match ends, the log says why that fighter stopped.
+- [ ] Text with no default export, or that does not compile, is refused before tick 0, with the reason.
+
+### 3. The author's loop
+`src/cli.ts`: `pnpm match` and `pnpm inspect` as BATTLER.md describes
+them, over the Worker.
+- [ ] Tests of the text each command prints, from one pinned log.
+- [ ] By hand, once: a coding agent in a fresh checkout, told only "read BATTLER.md and write a battler that wins", ends with one whose mean place over 20 seeds beats `wanderer`'s. What it tripped on is fixed in BATTLER.md or the commands.
+
+### 4. The page
+The first page plus two things: paste or drop a battler, open a log.
+The page runs nothing: it posts to the Worker and plays the log that
+comes back.
+- [ ] By hand, under `wrangler dev`: the page opens on a bot match, playing; paste a battler, run, select its fighter, scrub, read its notes; open a log from `pnpm match`.
+
+## Next
+
+### 5. Finer control
+A decision on every tick, a turn by an angle. Decided from the matches
+of step 3's battlers; the bots and BATTLER.md follow.
+
+### 6. Online
+`wrangler deploy`: the Worker and the page as its static assets. Then
+paste to submit, and a ladder. Decided first: where battlers and logs
+are kept, what keeps the ladder from flooding.
 
 ## Open
 
-- No model has been called for real yet: no key is set up where this is built. The model ids are listed, never called.
-- OpenRouter's decision endpoint is alpha; its reply is known from documentation only.
-- A hosted page reaches Ollama only when the player sets `OLLAMA_ORIGINS` and allows local network access.
-- A left or right turn held for one decision is 90°, and a late answer keeps an agent turning; tune when real models play.
-- A real-time match plays to its end in real time, even after every model-driven fighter is dead.
+- Dynamic Workers need the Workers Paid plan ($5 a month) once
+  deployed; local runs cost nothing. Past 1,000 a month, each distinct
+  battler text costs $0.002 per day it is played.
+- Whether `limits.cpuMs` is enforced under local workerd is not
+  documented; step 2's endless-loop check answers it. If it is not, the
+  Worker gives up on a match after a wall-clock limit.
+- Battlers in one match run in separate isolates but nothing stops two
+  of one author from being written to cooperate.
+
+## Not now
+
+More arenas, other languages, battlers of several files, teams,
+accounts.

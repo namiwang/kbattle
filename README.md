@@ -1,11 +1,34 @@
 # abarena
 
-An auto battle arena. Build an agent out of models of different sizes,
-a small fast one to act and a large slow one to plan, field it in an
-arena and watch the match play itself in the browser.
+An auto battle arena for code. A battler is one TypeScript file. You,
+or more often your coding agent, read [BATTLER.md](BATTLER.md), write
+the file, run matches, read what happened and write it again. Nobody
+plays by hand and no model is called during a match.
 
-- [DESIGN.md](DESIGN.md): what it is and how it works
+- [BATTLER.md](BATTLER.md): the game and the contract, for whoever writes a battler
 - [PLAN.md](PLAN.md): what is built and what is next
+
+## Rules of the project
+
+1. A battler knows only what it is shown. It answers; the sim decides.
+2. A match is a function of its seed, map and battlers: the same three
+   give the same log, byte for byte.
+3. The log is the one thing a match leaves. The replay and every tool
+   read it and nothing else.
+4. An author needs no browser: what a match says can be read as text.
+5. One game, one package, no abstraction for a second of anything.
+
+## Layout
+
+```
+src/sim/     the world: step, perceive, geometry, maps, numbers
+src/bots.ts  wanderer and camper, written as any battler is
+src/match.ts runMatch and the log
+src/worker.ts the one runner, a Cloudflare Worker: each outside battler in its own sandbox
+src/cli.ts   pnpm match, pnpm inspect
+src/web/     the page: paste a battler, watch the replay
+test/
+```
 
 ## Run
 
@@ -13,7 +36,7 @@ Node 22.18+ and pnpm.
 
 ```sh
 pnpm install
-pnpm test     # vitest
+pnpm test
 pnpm build    # typecheck
-pnpm match    # a match of 16 bots, prints the ranking; `pnpm match log.json` also writes the log
+pnpm match    # see BATTLER.md
 ```
