@@ -1,10 +1,10 @@
 // A first page: runs a match of bots in the browser, then plays its log on a canvas.
 
-import { battleRoyale, type Snapshot } from "../arenas/battle-royale/arena.ts";
-import { VISION_CONE_DEG, VISION_RANGE_M } from "../arenas/battle-royale/constants.ts";
-import { getMap } from "../arenas/battle-royale/maps.ts";
-import { runMatch } from "../core/run.ts";
-import type { Event, MatchLog } from "../core/types.ts";
+import { BOTS } from "../bots.ts";
+import { runMatch, type Event, type MatchLog } from "../match.ts";
+import { DECISION_TICKS, TICK_MS, VISION_CONE_DEG, VISION_RANGE_M } from "../sim/constants.ts";
+import { getMap, MAPS } from "../sim/maps.ts";
+import type { Snapshot } from "../sim/sim.ts";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>("view");
@@ -13,11 +13,11 @@ const scrub = $<HTMLInputElement>("scrub");
 const playButton = $<HTMLButtonElement>("play");
 const S = canvas.width / 100; // px per m
 
-for (const m of battleRoyale.maps) $<HTMLSelectElement>("map").add(new Option(m, m));
+for (const m of Object.keys(MAPS)) $<HTMLSelectElement>("map").add(new Option(m, m));
 
 let log: MatchLog | null = null;
 let ticks: Snapshot[] = [];
-let calls: Extract<Event, { kind: "Call" }>[] = [];
+let calls: Extract<Event, { kind: "Decision" }>[] = [];
 let tick = 0;
 let playing = true;
 let selected: string | null = null;
@@ -30,11 +30,11 @@ async function run() {
   const w = Number($<HTMLInputElement>("wanderers").value);
   const c = Number($<HTMLInputElement>("campers").value);
   if (w + c < 2 || w + c > 16) return void ($("result").textContent = "2 to 16 fighters in all");
-  const agents = [...Array(w).fill({ actor: "bot/wanderer" }), ...Array(c).fill({ actor: "bot/camper" })];
-  log = await runMatch(battleRoyale, { seed, map }, agents);
-  ticks = log.events.filter((e) => e.kind === "Tick").map((e) => e.snapshot as Snapshot);
-  calls = log.events.filter((e) => e.kind === "Call");
-  colors = Object.fromEntries(agents.map((a, i) => [`a${i}`, a.actor === "bot/wanderer" ? "#4fa3ff" : "#ffb347"]));
+  const names: string[] = [...Array(w).fill("wanderer"), ...Array(c).fill("camper")];
+  log = await runMatch({ seed, map }, names.map((name) => ({ name: `bot/${name}`, create: BOTS[name]! })));
+  ticks = log.events.flatMap((e) => (e.kind === "Tick" ? [e.snapshot] : []));
+  calls = log.events.filter((e) => e.kind === "Decision");
+  colors = Object.fromEntries(names.map((name, i) => [`a${i}`, name === "wanderer" ? "#4fa3ff" : "#ffb347"]));
   const end = log.events.at(-1);
   $("result").innerHTML =
     `seed ${seed}, ${ticks.length} ticks<br>ranking: ` +
@@ -85,14 +85,14 @@ function draw() {
   for (const [, x, y] of snap.bullets) ctx.fillRect(x * S - 1, y * S - 1, 2, 2);
 
   scrub.value = String(tick);
-  $("clock").textContent = `tick ${tick} / ${ticks.length - 1} · ${((tick * battleRoyale.tickMs) / 1000).toFixed(1)} s · ${snap.agents.length} alive`;
+  $("clock").textContent = `tick ${tick} / ${ticks.length - 1} · ${((tick * TICK_MS) / 1000).toFixed(1)} s · ${snap.agents.length} alive`;
   const last = selected ? calls.findLast((c) => c.agent === selected && c.tick <= tick) : undefined;
   $("panel").textContent = !selected
     ? "—"
     : !snap.agents.some((a) => a[0] === selected)
       ? `${selected} is dead`
       : last
-        ? `${selected} (${log.agents[Number(selected.slice(1))]!.actor}) at tick ${last.tick}\n\npicked: ${JSON.stringify(last.answers)}\n\nsaw:\n${JSON.stringify(last.observation, null, 1)}`
+        ? `${selected} (${log.battlers[Number(selected.slice(1))]}) at tick ${last.tick}\n\n${last.error ? `failed: ${last.error}` : `did: ${JSON.stringify(last.action)}`}\n\nsaw:\n${JSON.stringify(last.observation, null, 1)}`
         : selected;
 }
 
@@ -112,13 +112,13 @@ function frame(now: number) {
   acc += (now - prev) * Number($<HTMLSelectElement>("speed").value);
   prev = now;
   if (playing && log) {
-    const n = Math.floor(acc / battleRoyale.tickMs);
+    const n = Math.floor(acc / TICK_MS);
     if (n > 0) {
       seek(tick + n);
       if (tick === ticks.length - 1) setPlaying(false);
     }
   }
-  acc %= battleRoyale.tickMs;
+  acc %= TICK_MS;
   requestAnimationFrame(frame);
 }
 
@@ -138,8 +138,8 @@ canvas.onclick = (e) => {
 addEventListener("keydown", (e) => {
   if (e.target instanceof HTMLInputElement && e.target.type !== "range") return;
   if (e.key === " ") (e.preventDefault(), playButton.click());
-  if (e.key === "ArrowLeft") (e.preventDefault(), setPlaying(false), seek(tick - battleRoyale.actEvery));
-  if (e.key === "ArrowRight") (e.preventDefault(), setPlaying(false), seek(tick + battleRoyale.actEvery));
+  if (e.key === "ArrowLeft") (e.preventDefault(), setPlaying(false), seek(tick - DECISION_TICKS));
+  if (e.key === "ArrowRight") (e.preventDefault(), setPlaying(false), seek(tick + DECISION_TICKS));
 });
 
 requestAnimationFrame(frame);

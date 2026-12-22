@@ -9,7 +9,8 @@
   "scripts": {
     "test": "vitest run",
     "build": "tsc --noEmit",
-    "match": "node src/match.ts"
+    "dev": "vite",
+    "match": "node src/cli.ts"
   },
   "devDependencies": {
     "@types/node": "^22.20.5",

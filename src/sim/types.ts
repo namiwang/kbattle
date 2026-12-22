@@ -1,6 +1,6 @@
-// The battle royale's world and what one agent is shown of it.
+// The world, what one fighter is shown of it, and what a battler is.
 
-import type { RngState } from "../../core/numbers.ts";
+import type { RngState } from "./numbers.ts";
 import type { Vec2 } from "./geometry.ts";
 import type { MapSpec } from "./maps.ts";
 
@@ -8,13 +8,34 @@ import type { MapSpec } from "./maps.ts";
 export type Move = "forward" | "back" | "left" | "right" | "stop";
 export type Turn = "left" | "right" | "none" | "face_target";
 
-/** What an agent does on every tick until an answer changes it. `target` is whom face_target follows. */
+/** What a battler answers at a decision. `note` is its own words, kept in the log. */
 export interface Action {
+  move: Move;
+  turn: Turn;
+  fire: boolean;
+  note?: string;
+}
+
+/** What a fighter does on every tick until an action changes it. `target` is whom face_target follows. */
+export interface Held {
   move: Move;
   turn: Turn;
   fire: boolean;
   target: string | null;
 }
+
+export type Config = { seed: number; map: string };
+
+/** What a battler is told at the start. */
+export type Init = {
+  id: string; // a0, a1, …
+  map: { width: number; height: number; obstacles: Vec2[][] }; // each obstacle a polygon
+  random(): number; // in [0, 1), seeded per match and fighter
+};
+
+/** One battler: called once per fighter, and what it returns at every decision of that fighter. */
+export type Create = (init: Init) => Decide | Promise<Decide>;
+export type Decide = (see: Observation) => unknown; // an Action, or a promise of one; checked by the match
 
 export interface Fighter {
   id: string;
@@ -25,7 +46,7 @@ export interface Fighter {
   deathTick: number | null; // for the ranking
   kills: number;
   cooldownTicks: number; // until it can fire again
-  action: Action;
+  action: Held;
   moved: boolean; // in the newest step: footsteps, and `moving` for whoever sees it
 }
 

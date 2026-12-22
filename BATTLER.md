@@ -60,7 +60,7 @@ type Action = {
 - If you throw, or answer something that is not an Action, your fighter
   keeps doing what it was doing.
 - A fighter has 2 s of CPU per match, far more than a simple battler
-  uses. One that spends it stands as it is until the match ends.
+  uses. One that spends it fails every decision from then on.
 
 `src/bots.ts` holds two battlers to read and to beat: `wanderer` roams
 and shoots what it sees, `camper` holds a corner and moves when hit.

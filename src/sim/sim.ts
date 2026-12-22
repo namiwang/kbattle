@@ -1,8 +1,7 @@
 // The battle royale's sim: the world at tick 0, and one tick of it. Pure: no clock, no Math.random, and the
 // state passed in is never changed (parts that did not change may be shared with the new one).
 
-import { createRng, nextFloat } from "../../core/numbers.ts";
-import type { Config } from "../../core/types.ts";
+import { createRng, nextFloat, roundTo } from "./numbers.ts";
 import {
   AGENT_HP,
   AGENT_RADIUS_M,
@@ -11,8 +10,10 @@ import {
   DECISION_TICKS,
   FIRE_INTERVAL_TICKS,
   INCOMING_RADIUS_M,
+  MATCH_TICKS,
   MOVE_STEP_M,
   MUZZLE_OFFSET_M,
+  NOTE_CHARS,
   SPREAD_DEG,
   TURN_STEP_DEG,
   VISION_RANGE_M,
@@ -36,7 +37,7 @@ import {
 } from "./geometry.ts";
 import { getMap, type MapSpec } from "./maps.ts";
 import { perceive } from "./perceive.ts";
-import type { Action, Fighter, Bullet, Move, TickFacts, Turn, WorldState } from "./types.ts";
+import type { Action, Bullet, Config, Fighter, Held, Move, TickFacts, Turn, WorldState } from "./types.ts";
 
 /** The world at tick 0: agents on the map's spawns in a seeded shuffle, facing the center, standing still. */
 export function spawn(config: Config, ids: string[]): WorldState {
@@ -73,18 +74,18 @@ const MOVE_OFFSET_DEG: Record<Move, number | null> = { forward: 0, right: 90, ba
 const TURNS: readonly string[] = ["left", "right", "none", "face_target"] satisfies Turn[];
 
 /**
- * One tick, each phase for every agent before the next: answers become actions, weapons cool down, agents
+ * One tick, each phase for every agent before the next: actions land, weapons cool down, agents
  * turn, move, then fire, and every bullet flies. A bullet flies in the tick it is fired, so a point-blank
  * shot hits at once. Agents do not collide with each other.
  */
-export function step(state: WorldState, answers: Record<string, Record<string, string>>): WorldState {
+export function step(state: WorldState, actions: Record<string, Partial<Action>>): WorldState {
   const tick = state.tick + 1;
   const facts: TickFacts = { shots: [], hits: [], nearMisses: [] };
 
   // Fresh copies of every agent: the phases below write only to these.
   const agents = state.agents.map((agent): Fighter => {
-    const given = Object.hasOwn(answers, agent.id) ? answers[agent.id] : undefined;
-    return { ...agent, pos: { ...agent.pos }, action: given ? answered(state, agent, given) : agent.action, moved: false };
+    const given = Object.hasOwn(actions, agent.id) ? actions[agent.id] : undefined;
+    return { ...agent, pos: { ...agent.pos }, action: given ? held(state, agent, given) : agent.action, moved: false };
   });
   const byId = new Map(agents.map((a) => [a.id, a]));
 
@@ -146,18 +147,54 @@ export function step(state: WorldState, answers: Record<string, Record<string, s
   return { ...state, tick, agents, bullets, nextBulletId, rng, recent };
 }
 
-/** The agent's action after its answers: each valid answer replaces its part, a missing one keeps it. */
-function answered(state: WorldState, agent: Fighter, answers: Record<string, string>): Action {
+/** What the agent holds after an action: each part given replaces its own, a missing one keeps it. */
+function held(state: WorldState, agent: Fighter, given: Partial<Action>): Held {
   const action = { ...agent.action };
-  const { move, turn, fire } = answers;
-  if (move !== undefined && Object.hasOwn(MOVE_OFFSET_DEG, move)) action.move = move as Move;
-  if (turn !== undefined && TURNS.includes(turn)) {
-    // face_target is aimed once, as the answer lands: at the nearest enemy the agent sees, or nowhere.
-    action.target = turn === "face_target" ? (perceive(state, agent.id).visible[0]?.id ?? null) : null;
-    action.turn = turn === "face_target" && action.target === null ? "none" : (turn as Turn);
+  if (given.move !== undefined) action.move = given.move;
+  if (given.turn !== undefined) {
+    // face_target is aimed once, as the action lands: at the nearest enemy the agent sees, or nowhere.
+    action.target = given.turn === "face_target" ? (perceive(state, agent.id).visible[0]?.id ?? null) : null;
+    action.turn = given.turn === "face_target" && action.target === null ? "none" : given.turn;
   }
-  if (fire === "yes" || fire === "no") action.fire = fire === "yes";
+  if (given.fire !== undefined) action.fire = given.fire;
   return action;
+}
+
+/** The action in what a battler returned, its note cut to NOTE_CHARS; null when it is not one. */
+export function checkAction(raw: unknown): Action | null {
+  if (typeof raw !== "object" || raw === null) return null;
+  const { move, turn, fire, note } = raw as Record<string, unknown>;
+  if (typeof move !== "string" || !Object.hasOwn(MOVE_OFFSET_DEG, move)) return null;
+  if (typeof turn !== "string" || !TURNS.includes(turn) || typeof fire !== "boolean") return null;
+  const action: Action = { move: move as Move, turn: turn as Turn, fire };
+  if (typeof note === "string" && note !== "") action.note = note.slice(0, NOTE_CHARS);
+  return action;
+}
+
+/** A tick as the log keeps it: the living as [id, x, y, facing, hp], bullets in flight as [id, x, y]. */
+export type Snapshot = { agents: [string, number, number, number, number][]; bullets: [string, number, number][] };
+
+/** Rounded as people read them, and as perceive rounds a fighter's own position and facing. */
+export function snapshot(state: WorldState): Snapshot {
+  return {
+    agents: state.agents
+      .filter((a) => a.alive)
+      .map((a) => [a.id, roundTo(a.pos.x, 2), roundTo(a.pos.y, 2), normalizeDeg(roundTo(a.facing, 1)), Math.round(a.hp)]),
+    bullets: state.bullets.map((b) => [b.id, roundTo(b.pos.x, 2), roundTo(b.pos.y, 2)]),
+  };
+}
+
+/**
+ * The ranking, best first, once at most one is alive or MATCH_TICKS have passed; null before. Survival ranks
+ * first: the living by kills, then HP; then the dead by latest death, then kills. Ties keep list order.
+ */
+export function ended(state: WorldState): string[] | null {
+  const alive = state.agents.filter((a) => a.alive);
+  if (alive.length > 1 && state.tick < MATCH_TICKS) return null;
+  const dead = state.agents.filter((a) => !a.alive);
+  alive.sort((a, b) => b.kills - a.kills || b.hp - a.hp);
+  dead.sort((a, b) => (b.deathTick ?? 0) - (a.deathTick ?? 0) || b.kills - a.kills);
+  return [...alive, ...dead].map((a) => a.id);
 }
 
 /**

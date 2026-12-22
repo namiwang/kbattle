@@ -22,10 +22,10 @@ does, and the code base shrinks to what that needs.
   anew, a handful.
 
 Checks:
-- [ ] The two reference bot matches give the same snapshot at every tick and the same ranking as at 0ac8a95; then the new log's hash is pinned.
-- [ ] A match with a battler that throws, one that answers nonsense and one that notes logs each as BATTLER.md says, and the same on a second run.
-- [ ] The page plays a bot match as before.
-- [ ] `src` and `test` together are under 1,500 lines (2,175 today).
+- [x] The two reference bot matches give the same snapshot at every tick and the same ranking as at 0ac8a95; then the new log's hash is pinned.
+- [x] A match with a battler that throws, one that answers nonsense and one that notes logs each as BATTLER.md says, and the same on a second run.
+- [x] The page builds on the new loop; it is watched in a browser at step 4.
+- [x] `src` and `test` together are under 1,500 lines (2,175 before): 1,463.
 
 ### 2. One runner: a Worker
 Every match with outside code runs in one place, the same on the

@@ -37,3 +37,13 @@ export function roundTo(value: number, digits: number): number {
   const r = Math.round(value * k) / k;
   return r === 0 ? 0 : r;
 }
+
+/** A fighter's own draws in [0, 1), from a seed mixed out of the match seed and its index: apart from the sim's. */
+export function fighterRandom(seed: number, index: number): () => number {
+  let rng = createRng(nextUint32(createRng((seed ^ Math.imul(index + 1, 0x9e3779b9)) >>> 0)).value);
+  return () => {
+    const draw = nextFloat(rng);
+    rng = draw.rng;
+    return draw.value;
+  };
+}

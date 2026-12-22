@@ -1,17 +1,16 @@
-// The battle royale's sim and perception: goldens, the perception window, invariants, answers, ranking, maps.
+// The battle royale's sim and perception: goldens, the perception window, invariants, actions, ranking, maps.
 
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { battleRoyale } from "../src/arenas/battle-royale/arena.ts";
-import { AGENT_HP, AGENT_RADIUS_M, BULLET_STEP_M, DECISION_TICKS, MAP_SIZE_M, MATCH_TICKS } from "../src/arenas/battle-royale/constants.ts";
-import { circleInsideMap, circleOverlapsPolygon, fromAngle, headingTo, scale, type Vec2 } from "../src/arenas/battle-royale/geometry.ts";
-import { getMap, MAPS, type MapSpec } from "../src/arenas/battle-royale/maps.ts";
-import { perceive } from "../src/arenas/battle-royale/perceive.ts";
-import { step } from "../src/arenas/battle-royale/sim.ts";
-import type { Action, Bullet, Fighter, WorldState } from "../src/arenas/battle-royale/types.ts";
-import { createRng, nextFloat, roundTo } from "../src/core/numbers.ts";
+import { AGENT_HP, AGENT_RADIUS_M, BULLET_STEP_M, DECISION_TICKS, MAP_SIZE_M, MATCH_TICKS } from "../src/sim/constants.ts";
+import { circleInsideMap, circleOverlapsPolygon, fromAngle, headingTo, scale, type Vec2 } from "../src/sim/geometry.ts";
+import { getMap, MAPS, type MapSpec } from "../src/sim/maps.ts";
+import { createRng, nextFloat, roundTo } from "../src/sim/numbers.ts";
+import { perceive } from "../src/sim/perceive.ts";
+import { checkAction, ended, step } from "../src/sim/sim.ts";
+import type { Action, Bullet, Fighter, Held, Move, Turn, WorldState } from "../src/sim/types.ts";
 
-const STOPPED: Action = { move: "stop", turn: "none", fire: false, target: null };
+const STOPPED: Held = { move: "stop", turn: "none", fire: false, target: null };
 
 /** Agent a<i> as it spawns: full HP, a ready weapon, standing still. */
 function agent(i: number, pos: Vec2, facing = 0, over: Partial<Fighter> = {}): Fighter {
@@ -135,7 +134,7 @@ it("each shot reaches exactly one decision: the first one after it", () => {
   let state = world({ agents: [agent(0, { x: 50, y: 10 }), agent(1, { x: 50, y: 40 }, 0, { cooldownTicks: 7, action: { ...STOPPED, fire: true } })] });
   const heard = [perceive(state, "a0").heard.length];
   for (let t = 1; t <= 30; t++) {
-    state = step(state, t === 8 ? { a1: { fire: "no" } } : {});
+    state = step(state, t === 8 ? { a1: { fire: false } } : {});
     expect(state.recent.at(-1)!.shots).toEqual(t === 7 ? [{ agent: "a1", pos: { x: 50, y: 40 } }] : []);
     heard.push(perceive(state, "a0").heard.length);
   }
@@ -146,8 +145,8 @@ it("each shot reaches exactly one decision: the first one after it", () => {
 // ---- Invariants ----
 
 describe("seeded random answer streams never leave the map, enter an obstacle or produce a non-finite number", () => {
-  const MOVES = ["forward", "back", "left", "right", "stop"];
-  const TURNS = ["left", "right", "none", "face_target"];
+  const MOVES: Move[] = ["forward", "back", "left", "right", "stop"];
+  const TURNS: Turn[] = ["left", "right", "none", "face_target"];
 
   /** One stream of 150 ticks: how many moves were refused or slid, and how many shots were fired. */
   function stream(map: MapSpec, seed: number): { blocked: number; shots: number } {
@@ -157,7 +156,7 @@ describe("seeded random answer streams never leave the map, enter an obstacle or
       rng = draw.rng;
       return draw.value;
     };
-    const pick = (items: string[]) => items[Math.floor(float() * items.length)]!;
+    const pick = <T>(items: T[]) => items[Math.floor(float() * items.length)]!;
     const fits = (p: Vec2) =>
       circleInsideMap(p, AGENT_RADIUS_M, map.width, map.height) && !map.obstacles.some((o) => circleOverlapsPolygon(p, AGENT_RADIUS_M, o.vertices));
     const agents = Array.from({ length: 4 }, (_, i) => {
@@ -170,8 +169,8 @@ describe("seeded random answer streams never leave the map, enter an obstacle or
     let blocked = 0;
     let shots = 0;
     for (let t = 1; t <= 150; t++) {
-      const answers: Record<string, Record<string, string>> = {};
-      if (t % 5 === 1) for (const a of state.agents) if (float() >= 0.2) answers[a.id] = { move: pick(MOVES), turn: pick(TURNS), fire: pick(["yes", "no"]) };
+      const answers: Record<string, Action> = {};
+      if (t % 5 === 1) for (const a of state.agents) if (float() >= 0.2) answers[a.id] = { move: pick(MOVES), turn: pick(TURNS), fire: pick([true, false]) };
       const next = step(state, answers);
       next.agents.forEach((a, i) => {
         const before = state.agents[i]!.pos;
@@ -228,7 +227,7 @@ it("a body may touch a wall but not enter it, and rounds a corner by the x part 
 
 it("the dead do nothing and perceive nothing, whatever answers land for them", () => {
   const dead = agent(0, { x: 50, y: 50 }, 0, { alive: false, hp: 0, deathTick: 3 });
-  const state = step(world({ agents: [dead, agent(1, { x: 60, y: 50 })] }), { a0: { move: "forward", turn: "left", fire: "yes" } });
+  const state = step(world({ agents: [dead, agent(1, { x: 60, y: 50 })] }), { a0: { move: "forward", turn: "left", fire: true } });
   expect(state.agents[0]).toMatchObject({ pos: { x: 50, y: 50 }, facing: 0, moved: false });
   expect(state.bullets).toEqual([]);
   expect(perceive(state, "a0")).toMatchObject({ visible: [], heard: [], incoming: [] });
@@ -253,16 +252,22 @@ describe("answers", () => {
   });
 
   it("face_target is none when the agent sees nobody", () => {
-    const state = step(three({ facing: 90 }), { a0: { turn: "face_target", fire: "yes" } });
+    const state = step(three({ facing: 90 }), { a0: { turn: "face_target", fire: true } });
     expect(a0(state).action).toEqual({ ...STOPPED, fire: true });
     expect(a0(state).facing).toBe(90);
   });
 
-  it("a partial answer keeps the other parts of the action, and no answer keeps all of it", () => {
-    const busy: Action = { move: "forward", turn: "left", fire: true, target: null };
-    expect(a0(step(three({ action: busy }), { a0: { fire: "no" } })).action).toEqual({ ...busy, fire: false });
-    expect(a0(step(three({ action: busy }), { a0: { move: "back", turn: "up", fire: "maybe" } })).action).toEqual({ ...busy, move: "back" });
+  it("a part not given keeps what the fighter held, and no action keeps all of it", () => {
+    const busy: Held = { move: "forward", turn: "left", fire: true, target: null };
+    expect(a0(step(three({ action: busy }), { a0: { fire: false } })).action).toEqual({ ...busy, fire: false });
     expect(a0(step(three({ action: busy }), { a1: { move: "back" } })).action).toEqual(busy);
+  });
+
+  it("an action is a move, a turn and a fire, with a note cut to 200 characters; anything else is not one", () => {
+    const action = { move: "back", turn: "face_target", fire: true };
+    expect(checkAction({ ...action, note: "x".repeat(300), more: 1 })).toEqual({ ...action, note: "x".repeat(200) });
+    expect(checkAction({ ...action, note: 7 })).toEqual(action);
+    for (const not of [null, "forward", { ...action, move: "up" }, { ...action, turn: undefined }, { ...action, fire: "yes" }]) expect(checkAction(not)).toBeNull();
   });
 });
 
@@ -273,9 +278,9 @@ describe("ended", () => {
   const dead = (i: number, deathTick: number, kills = 0) => agent(i, { x: 5, y: 5 }, 0, { alive: false, hp: 0, deathTick, kills });
 
   it("is null while two are alive before the time limit, and a ranking once one is left", () => {
-    expect(battleRoyale.ended(world({ tick: MATCH_TICKS - 1, agents: [alive(0), dead(1, 4), alive(2)] }))).toBeNull();
-    expect(battleRoyale.ended(world({ tick: 300, agents: [dead(0, 120, 2), alive(1, 1, 40), dead(2, 299)] }))).toEqual(["a1", "a2", "a0"]);
-    expect(battleRoyale.ended(world({ tick: 9, agents: [dead(0, 9), dead(1, 9, 1)] }))).toEqual(["a1", "a0"]);
+    expect(ended(world({ tick: MATCH_TICKS - 1, agents: [alive(0), dead(1, 4), alive(2)] }))).toBeNull();
+    expect(ended(world({ tick: 300, agents: [dead(0, 120, 2), alive(1, 1, 40), dead(2, 299)] }))).toEqual(["a1", "a2", "a0"]);
+    expect(ended(world({ tick: 9, agents: [dead(0, 9), dead(1, 9, 1)] }))).toEqual(["a1", "a0"]);
   });
 
   it("ranks the living by kills, HP, list order; then the dead by latest death, kills, list order", () => {
@@ -283,14 +288,14 @@ describe("ended", () => {
       dead(0, 300, 1), alive(1, 1, 40), dead(2, 900), alive(3, 2, 20), alive(4, 1, 80),
       dead(5, 300, 3), alive(6, 1, 40), dead(7, 300, 1), dead(10, 300, 1),
     ];
-    expect(battleRoyale.ended(world({ tick: MATCH_TICKS, agents }))).toEqual(["a3", "a4", "a1", "a6", "a2", "a5", "a0", "a7", "a10"]);
+    expect(ended(world({ tick: MATCH_TICKS, agents }))).toEqual(["a3", "a4", "a1", "a6", "a2", "a5", "a0", "a7", "a10"]);
   });
 });
 
-// ---- The maps and the texts ----
+// ---- The maps ----
 
-it("the two maps are valid: obstacles inside, 16 free spawns; the texts fit", () => {
-  expect(battleRoyale.maps).toEqual(["map-1", "map-2"]);
+it("the two maps are valid: obstacles inside, 16 free spawns", () => {
+  expect(Object.keys(MAPS)).toEqual(["map-1", "map-2"]);
   for (const [id, map] of Object.entries(MAPS)) {
     expect([map.id, map.width, map.height]).toEqual([id, MAP_SIZE_M, MAP_SIZE_M]);
     for (const { vertices } of map.obstacles) {
@@ -302,7 +307,5 @@ it("the two maps are valid: obstacles inside, 16 free spawns; the texts fit", ()
       const room = AGENT_RADIUS_M + 1; // a body and a meter to spare
       expect(circleInsideMap(p, room, map.width, map.height) && !map.obstacles.some((o) => circleOverlapsPolygon(p, room, o.vertices))).toBe(true);
     }
-    expect(battleRoyale.rules({ seed: 1, map: id }).length).toBeLessThan(1500);
   }
-  expect(battleRoyale.defaultPrompt.length).toBeLessThanOrEqual(600);
 });

@@ -1,13 +1,8 @@
-// The two bots: scripts that answer move, turn and fire from their observation alone.
-// A bot is the same for the same (seed, index): it draws from its own RNG, apart from the sim's.
+// The two bots: battlers the arena ships, the opponents to beat first. They read no map and count on its size.
 
-import { createRng, nextFloat, nextUint32 } from "../../core/numbers.ts";
-import type { Model } from "../../core/types.ts";
-import { DECISION_TICKS, MAP_SIZE_M, MOVE_STEP_M, TICK_MS, TURN_STEP_DEG } from "./constants.ts";
-import { dist, headingTo, normalizeDeg, type Vec2 } from "./geometry.ts";
-import type { Move, Observation, Turn } from "./types.ts";
-
-type Picks = { move: Move; turn: Turn; fire: boolean };
+import { DECISION_TICKS, MAP_SIZE_M, MOVE_STEP_M, TICK_MS, TURN_STEP_DEG } from "./sim/constants.ts";
+import { dist, headingTo, normalizeDeg, type Vec2 } from "./sim/geometry.ts";
+import type { Action, Create, Decide, Move, Observation, Turn } from "./sim/types.ts";
 
 const FIRE_CONE_DEG = 10; // a bot fires when its target is at most this far off its facing
 const STUCK_DECISIONS = 3; // decisions in a row without headway before a bot changes course
@@ -23,8 +18,7 @@ const CAMP_SPOTS: readonly Vec2[] = [
 ];
 
 /** Roams, and faces and shoots the nearest enemy it sees while it keeps walking. */
-export function wanderer(seed: number, index: number): Model {
-  const draw = floats(seed, index);
+const wanderer: Create = ({ random: draw }) => {
   const headway = headwayWatch();
   let heading: number | null = null; // absolute degrees
   let pickedAt = 0;
@@ -50,11 +44,10 @@ export function wanderer(seed: number, index: number): Model {
     }
     return { move: "forward", turn: steer(self.facing, heading!), fire: false };
   });
-}
+};
 
 /** Holds the nearest corner, scanning; shoots what it sees; moves to another corner when hit at home or stuck. */
-export function camper(seed: number, index: number): Model {
-  const draw = floats(seed, index);
+const camper: Create = ({ random: draw }) => {
   const headway = headwayWatch();
   let corner: number | null = null; // index into CAMP_SPOTS
   let lastHp: number | null = null;
@@ -74,37 +67,23 @@ export function camper(seed: number, index: number): Model {
     if (target) return engage(move, target);
     return { move, turn: home ? "left" : "none", fire: false };
   });
-}
+};
 
-/**
- * A script as a Model. A model is not told the tick, so the bot counts its calls: it is asked at every
- * decision from tick 0 until it dies. `stuck` is how many decisions in a row made no headway.
- */
-function bot(headway: ReturnType<typeof headwayWatch>, script: (tick: number, observation: Observation, stuck: number) => Picks): Model {
+export const BOTS: Record<string, Create> = { wanderer, camper };
+
+/** A bot counts its decisions for the tick: it is asked at every one from tick 0 until it dies. `stuck` is how many in a row made no headway. */
+function bot(headway: ReturnType<typeof headwayWatch>, script: (tick: number, see: Observation, stuck: number) => Action): Decide {
   let decisions = 0;
-  return {
-    async ask(req) {
-      const { observation } = req.state as { observation: Observation };
-      const tick = DECISION_TICKS * decisions++;
-      const picks = script(tick, observation, headway.check(tick, observation.self.pos));
-      headway.note(tick, observation.self.pos, picks.move !== "stop");
-      return { answers: { move: picks.move, turn: picks.turn, fire: picks.fire ? "yes" : "no" } };
-    },
-  };
-}
-
-/** A bot's own draws in [0, 1), from a seed mixed out of the match seed and its index. */
-function floats(seed: number, index: number): () => number {
-  let rng = createRng(nextUint32(createRng((seed ^ Math.imul(index + 1, 0x9e3779b9)) >>> 0)).value);
-  return () => {
-    const draw = nextFloat(rng);
-    rng = draw.rng;
-    return draw.value;
+  return (see) => {
+    const tick = DECISION_TICKS * decisions++;
+    const action = script(tick, see, headway.check(tick, see.self.pos));
+    headway.note(tick, see.self.pos, action.move !== "stop");
+    return action;
   };
 }
 
 /** Face the target and shoot once it is close to straight ahead. */
-function engage(move: Move, target: { bearing: number }): Picks {
+function engage(move: Move, target: { bearing: number }): Action {
   return { move, turn: "face_target", fire: Math.abs(target.bearing) <= FIRE_CONE_DEG };
 }
 

@@ -27,3 +27,5 @@ export const HEAR_SHOT_RANGE_M = 80;
 export const HEAR_STEPS_RANGE_M = 15;
 export const INCOMING_RADIUS_M = 2; // a bullet passing this close is felt
 export const HEARING_BANDS_M = { near: 20, mid: 45 }; // upper edges; beyond mid is far
+
+export const NOTE_CHARS = 200; // the longest note an action carries into the log
