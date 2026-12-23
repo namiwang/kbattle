@@ -70,14 +70,14 @@ type Action = {
   whole degrees and `dist` whole meters.
 - One file. No imports. TypeScript that erases to JavaScript: no enums,
   no namespaces.
-- Your code runs alone in a sandbox: no network, no files, no clock,
-  no `Math.random`. For random numbers use `init.random`. The same
-  match plays the same twice.
+- Your code finds no clock, no network and no `Math.random`. For
+  random numbers use `init.random`. The same match plays the same
+  twice.
 - If you throw, or answer something that is not an Action, your fighter
   keeps doing what it was doing.
 - Keep what you remember inside `create`. A decision should take well
-  under a millisecond: a fighter has 2 s of CPU for a whole match, and
-  on your own machine a match that has not ended in 60 s is given up.
+  under a millisecond. One that takes 2 s ends the whole match, with
+  the name of the fighter that did not answer.
 
 `src/bots.ts` holds two battlers to read and to beat: `wanderer` roams
 and shoots what it sees, `camper` holds a corner of the map and moves when hit. Both aim with
@@ -102,8 +102,9 @@ one, what it saw, what it did, its note. `--from` and `--to` are ticks.
 Write notes: they are how you find out why you lost.
 
 Twenty seeds are noisy: half a place of difference means nothing. A
-series is cheap, `--seeds 250` takes some 20 s. `pnpm match` starts a
-local server (workerd) for the sandbox, so it needs to open a port.
+series is cheap, `--seeds 250` takes some 20 s. Matches run on your own
+machine, in the command's own process; nothing is sent anywhere.
 
 `examples/first.ts` is a battler to start from. To watch a match, run
-`pnpm dev`, open the page and drop in the log.
+`pnpm dev`, open the page and drop in the log, or paste the battler:
+the page plays matches too, in the browser.

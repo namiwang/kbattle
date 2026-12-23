@@ -1,15 +1,13 @@
-// pnpm match and pnpm inspect: see BATTLER.md. A match is played by the runner (src/worker.ts), started here
-// under local workerd.
+// pnpm match and pnpm inspect: see BATTLER.md. A match is played in this process, battlers and all.
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { basename } from "node:path";
 import { parseArgs } from "node:util";
-import type { MatchLog } from "./match.ts";
+import { Worker } from "node:worker_threads";
+import { ANSWER_MS, field, type Entry } from "./load.ts";
+import { runMatch, type MatchLog } from "./match.ts";
 import { inspectText, matchText, seriesText } from "./report.ts";
 import { MAPS } from "./sim/maps.ts";
-import type { MatchRequest } from "./worker.ts";
-
-const GIVE_UP_MS = 60_000; // local workerd has no CPU limit: a battler that loops forever is stopped from here
 
 const fail = (message: string): never => {
   console.error(message);
@@ -47,7 +45,7 @@ async function match(args: string[]): Promise<void> {
   if (values.map !== undefined && !Object.hasOwn(MAPS, values.map)) fail(`no map "${values.map}": there are ${Object.keys(MAPS).join(", ")}`);
 
   // The field: each name once, or `name*n`. One battler alone is fielded among bots, 16 fighters in all.
-  let battlers: MatchRequest["battlers"] = positionals.flatMap((spec) => {
+  let battlers: Entry[] = positionals.flatMap((spec) => {
     const [, name, count] = /^(.*?)(?:\*(\d+))?$/.exec(spec)!;
     let source: string | undefined;
     try {
@@ -62,15 +60,13 @@ async function match(args: string[]): Promise<void> {
   if (battlers.length < 2 || battlers.length > 16) fail(`a match takes 2 to 16 fighters, not ${battlers.length}`);
   const focus = battlers.find((b) => b.source !== undefined)?.name;
 
-  const worker = await (await import("./runner.ts")).startRunner();
-  const play = async (map: string, seed: number): Promise<MatchLog> => {
-    const request: MatchRequest = { config: { seed, map }, battlers };
-    const gaveUp = new Promise<never>((_, no) => setTimeout(() => no(new Error(`${map}, seed ${seed} did not end in ${GIVE_UP_MS / 1000} s: a battler loops forever`)), GIVE_UP_MS).unref());
-    const response = await Promise.race([worker.fetch("http://runner/match", { method: "POST", body: JSON.stringify(request) }), gaveUp]);
-    const body = (await response.json()) as MatchLog & { error?: string };
-    if (!response.ok) throw new Error(body.error ?? `the runner answered ${response.status}`);
-    return body;
-  };
+  let fielded;
+  try {
+    fielded = await field(battlers, watchdog(battlers.map((b) => b.name)));
+  } catch (error) {
+    return fail(String(error instanceof Error ? error.message : error));
+  }
+  const play = (map: string, seed: number): Promise<MatchLog> => runMatch({ seed, map }, fielded);
   try {
     if (seeds === undefined) {
       const log = await play(values.map ?? "map-1", whole(values.seed, "seed") ?? 0);
@@ -85,7 +81,27 @@ async function match(args: string[]): Promise<void> {
     console.error(String(error instanceof Error ? error.message : error));
     process.exitCode = 1;
   }
-  // A runner stuck in a battler's loop cannot be disposed of.
-  await Promise.race([worker.dispose(), new Promise((done) => setTimeout(done, 2_000).unref())]);
-  process.exit();
+}
+
+/**
+ * Hears which fighter is being asked, and ends this process when one answer takes longer than ANSWER_MS:
+ * a battler's loop holds this thread, so the watch is kept from another.
+ */
+function watchdog(names: string[]): (id: string | null) => void {
+  const beat = new Int32Array(new SharedArrayBuffer(8)); // [answers asked for, the fighter being asked or -1]
+  beat[1] = -1;
+  const watch = `const { workerData: { beat, names, ms } } = require("node:worker_threads");
+    let seen = -1, since = 0;
+    setInterval(() => {
+      const [n, who] = beat;
+      if (who < 0 || n !== seen) return void ((seen = n), (since = Date.now()));
+      if (Date.now() - since < ms) return;
+      require("node:fs").writeSync(2, "a" + who + " (" + names[who] + ") has not answered in " + ms / 1000 + " s: does it loop forever?\\n");
+      process.kill(process.pid, "SIGKILL");
+    }, 100);`;
+  new Worker(watch, { eval: true, workerData: { beat, names, ms: ANSWER_MS } }).unref();
+  return (id) => {
+    beat[0]!++;
+    beat[1] = id === null ? -1 : Number(id.slice(1));
+  };
 }

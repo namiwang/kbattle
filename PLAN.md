@@ -27,54 +27,39 @@ Checks:
 - [x] The page builds on the new loop; it is watched in a browser at step 4.
 - [x] `src` and `test` together are under 1,500 lines (2,175 before): 1,463.
 
-### 2. One runner: a Worker
-Every match with outside code runs in one place, the same on the
-author's machine and online: a Cloudflare Worker (`src/worker.ts`),
-local under `wrangler dev` (workerd), which `pnpm match` starts by
-itself. `POST /match` takes a config and battlers, each a bot's name or
-source text, and returns the log.
+### 2. Matches run where the author is
+No server and no sandbox: a playground has nobody to cheat. `src/load.ts`
+makes a battler from its text (types stripped by sucrase, loaded as a
+module) in Node for `pnpm match` and in a worker of the page for the
+browser. It takes `Date`, `Math.random` and `fetch` out of the
+battler's scope, which keeps a match the same twice and fences nothing.
+A battler that loops holds its thread, so the watch is kept from
+another: 2 s without an answer ends the match and names the fighter.
 
-The sim and the bots run in the Worker. Each outside battler runs in
-its own Dynamic Worker, an isolate loaded from its text:
-- no network (`globalOutbound: null`), nothing in `env`;
-- a CPU limit for the whole match (`limits.cpuMs`); a fighter that
-  spends it stands as it is and is asked nothing more;
-- a wrapper module takes `Math.random` and `Date` away, hands the
-  battler `init.random`, and returns an RPC object whose `decide` the
-  match calls, so the fighter's memory stays in one isolate;
-- loaded by the hash of its text, so the same battler is one Dynamic
-  Worker however many matches it plays.
-
-Types are stripped in the Worker by sucrase.
-
-Found, under local workerd (wrangler 4.176): an RPC object pins its
-isolate (three fighters, 1,000 calls each, counts intact, 127 ms in
-all); `globalOutbound: null` stops `fetch`; `limits.cpuMs` is not
-enforced, and a battler that loops forever stalls the whole process. So
-on a local machine it is `pnpm match` that gives up on a match, from
-outside; the CPU limit is first seen working at step 6.
+Before this the runner was a Cloudflare Worker with a Dynamic Worker
+per battler (dec4a75 and before; it worked under local workerd). That
+is where to look when matches must be played somewhere nobody can
+cheat: a ladder.
 
 Checks:
-- [x] The spike: Dynamic Workers behind RPC objects keep their counts apart and intact.
-- [x] A bot match through the Worker gives the log pinned in step 1.
-- [x] A battler that fetches, reads the clock or calls `Math.random` finds none of them; one that throws fails that decision.
+- [x] A battler from text plays, remembers, and draws the numbers a bot in its seat would.
+- [x] It finds no clock, no network, no `Math.random`; a throw fails that decision.
 - [x] Text with no default export, with an import, or that does not compile is refused before tick 0, with the reason.
-- [x] A battler that loops forever: `pnpm match` gives up after 60 s and says so (by hand).
-- [ ] Deployed, the CPU limit stops that fighter alone (step 6).
+- [x] A battler that loops forever, in a decision or at the top of its file: `pnpm match` ends after 2 s and names it (by hand).
 
 ### 3. The author's loop
 `src/cli.ts`: `pnpm match` and `pnpm inspect` as BATTLER.md describes
-them, over the Worker.
+them.
 - [x] Tests of the text each command prints.
 - [x] A coding agent in a fresh checkout, told only "read BATTLER.md and write a battler that wins" and kept away from `src`, ended at mean place 5.17 over 20 seeds on both maps (`camper` 8.68, `wanderer` 8.76) in 34 command runs. What it had to find by experiment is now in BATTLER.md (the body's radius, the order within a tick, the 90° turn, what `face_target` does, what `incoming` and `heard` hold, the ranking), and `match` prints a battler's first error.
 - Asked for and not built: a spread of places per battler, per-shot outcomes in `inspect`, a text map of a tick, an A/B of two battlers on the same seeds, a type check of the file.
 
 ### 4. The page
 The first page plus two things: paste or drop a battler, open a log.
-The page runs nothing: it posts to the runner and plays the log that
-comes back. `pnpm dev` is Vite with the runner behind `/match`.
-- [x] Under `pnpm dev` the page is served, `/match` plays a pasted battler and refuses a broken one with the reason (by request, not by eye).
-- [ ] By hand in a browser: the page opens on a bot match, playing; paste a battler, run, select its fighter, scrub, read its notes; drop a log from `pnpm match --log`.
+The match is played in the browser, in a worker (`src/web/play.ts`);
+`pnpm build` leaves the whole page in `dist/`, static files.
+- [x] `pnpm build` bundles the page and its worker.
+- [ ] By hand in a browser: the page opens on a bot match, playing; paste a battler, run, select its fighter, scrub, read its notes; paste one that loops and read who did not answer; drop a log from `pnpm match --log`.
 
 ## Next
 
@@ -83,20 +68,18 @@ A decision on every tick, a turn by an angle. Decided from the matches
 of step 3's battlers; the bots and BATTLER.md follow.
 
 ### 6. Online
-`wrangler deploy`: the Worker and the page as its static assets. Then
-paste to submit, and a ladder. Decided first: where battlers and logs
-are kept, what keeps the ladder from flooding.
+`dist/` on any static host: a playground for whoever opens it, free to
+run. A ladder comes after and is another thing: matches somebody else's
+code cannot cheat in need a server-side sandbox (see step 2), a place
+to keep battlers and logs, and something against flooding.
 
 ## Open
 
-- Dynamic Workers need the Workers Paid plan ($5 a month) once
-  deployed; local runs cost nothing. Past 1,000 a month, each distinct
-  battler text costs $0.002 per day it is played.
-- A battler is loaded by the hash of its text, so its isolate, and
-  whatever it keeps outside `create`, can outlive a match. A fresh
-  isolate per match would cost $0.002 per fighter.
-- Battlers in one match run in separate isolates but nothing stops two
-  of one author from being written to cooperate.
+- What a battler keeps outside `create` is shared by its fighters and,
+  in `pnpm match --seeds`, lasts from one match to the next.
+- Nothing stops two fighters of one author from cooperating.
+- A pasted battler runs as the page's own script. With no accounts and
+  nothing stored but the pasted text, there is nothing for it to take.
 
 ## Not now
 

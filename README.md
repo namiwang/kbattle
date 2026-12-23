@@ -17,6 +17,8 @@ plays by hand and no model is called during a match.
    read it and nothing else.
 4. An author needs no browser: what a match says can be read as text.
 5. One game, one package, no abstraction for a second of anything.
+6. No server. A match runs where its author is: in their terminal or
+   in their browser, battlers and all. The page is static files.
 
 ## Layout
 
@@ -24,11 +26,10 @@ plays by hand and no model is called during a match.
 src/sim/        the world: step, perceive, geometry, maps, numbers
 src/bots.ts     wanderer and camper
 src/match.ts    runMatch and the log
-src/worker.ts   the one runner, a Cloudflare Worker: each outside battler in a sandbox of its own
-src/runner.ts   the runner on this machine, under local workerd
+src/load.ts     a battler from its text, run where the match is played
 src/report.ts   what a log says, as text
 src/cli.ts      pnpm match, pnpm inspect
-src/web/        the page: paste a battler, watch the replay
+src/web/        the page: paste a battler, play the match in the browser, watch the replay
 examples/       a battler to start from
 test/
 ```
@@ -40,7 +41,7 @@ Node 22.18+ and pnpm.
 ```sh
 pnpm install
 pnpm test
-pnpm build    # typecheck
+pnpm build    # typecheck, and the page into dist/
 pnpm match    # see BATTLER.md
 pnpm dev      # the page
 ```

@@ -1,8 +1,0 @@
-{
-  "name": "abarena",
-  "main": "src/worker.ts",
-  "compatibility_date": "2026-12-01",
-  // fighterRandom is sent to a battler's isolate as its own text: it must stay as written.
-  "keep_names": false,
-  "worker_loaders": [{ "binding": "LOADER" }]
-}

@@ -1,10 +1,11 @@
-// The page: asks the runner for a match, or opens a log, and plays it on a canvas. It runs no battler itself.
+// The page: plays a match in a worker of its own (play.ts), or opens a log, and shows it on a canvas.
 
+import { ANSWER_MS, type Entry } from "../load.ts";
 import type { Event, MatchLog } from "../match.ts";
 import { DECISION_TICKS, TICK_MS, VISION_CONE_DEG, VISION_RANGE_M } from "../sim/constants.ts";
 import { getMap, MAPS } from "../sim/maps.ts";
 import type { Snapshot } from "../sim/sim.ts";
-import type { MatchRequest } from "../worker.ts";
+import type { Answer, Ask } from "./play.ts";
 
 const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>("view");
@@ -22,28 +23,38 @@ let tick = 0;
 let playing = true;
 let selected: string | null = null;
 let colors: Record<string, string> = {};
+let worker: Worker | undefined;
 
-async function run() {
+function run() {
   const seedText = $("seed").value;
   const config = { seed: seedText === "" ? Math.floor(Math.random() * 1e6) : Number(seedText), map: $("map").value };
   const source = $("source").value;
   localStorage.setItem("abarena.source", source);
   const field = (name: string, count: number, text?: string) => Array.from({ length: count }, () => ({ name, ...(text !== undefined && { source: text }) }));
-  const battlers: MatchRequest["battlers"] = [
+  const battlers: Entry[] = [
     ...field("mine.ts", Number($("mine").value), source),
     ...field("bot/wanderer", Number($("wanderers").value)),
     ...field("bot/camper", Number($("campers").value)),
   ];
   if (battlers.length < 2 || battlers.length > 16) return say("2 to 16 fighters in all", true);
   say("playing…");
-  try {
-    const response = await fetch("/match", { method: "POST", body: JSON.stringify({ config, battlers } satisfies MatchRequest) });
-    const body = await response.json();
-    if (!response.ok) return say(body.error ?? `the runner answered ${response.status}`, true);
-    show(body);
-  } catch (error) {
-    say(`no answer from the runner: ${error}`, true);
-  }
+  // The match runs off this thread, so a battler that loops can be stopped: no word for too long ends it.
+  worker?.terminate();
+  const playing = (worker = new Worker(new URL("./play.ts", import.meta.url), { type: "module" }));
+  const giveUp = (ms: number, what: string) => setTimeout(() => (playing.terminate(), say(what, true)), ms);
+  let timer = giveUp(10_000, "the match did not start");
+  playing.onerror = (e) => (clearTimeout(timer), say(`the match did not start: ${e.message}`, true));
+  playing.onmessage = ({ data }: MessageEvent<Answer>) => {
+    clearTimeout(timer);
+    if ("asking" in data) {
+      timer = giveUp(ANSWER_MS, `${data.asking} (${battlers[Number(data.asking.slice(1))]!.name}) has not answered in ${ANSWER_MS / 1000} s: does it loop forever?`);
+      return;
+    }
+    playing.terminate();
+    if ("log" in data) show(data.log);
+    else say(data.error, true);
+  };
+  playing.postMessage({ config, battlers } satisfies Ask);
 }
 
 function say(text: string, bad = false) {
@@ -51,7 +62,7 @@ function say(text: string, bad = false) {
   $("result").textContent = text;
 }
 
-/** Takes a log, from the runner or from a file, and plays it from the start. */
+/** Takes a log, from a match or from a file, and plays it from the start. */
 function show(opened: MatchLog) {
   const end = opened.events?.at(-1);
   if (end?.kind !== "End") return say("not a match log", true);
