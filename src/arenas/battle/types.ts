@@ -1,6 +1,6 @@
 // The world, what one fighter is shown of it, and what a battler is.
 
-import type { RngState } from "./numbers.ts";
+import type { RngState } from "../../numbers.ts";
 import type { Vec2 } from "./geometry.ts";
 import type { MapSpec } from "./maps.ts";
 
@@ -23,8 +23,6 @@ export interface Held {
   fire: boolean;
   target: string | null;
 }
-
-export type Config = { seed: number; map: string };
 
 /** What a battler is told at the start. */
 export type Init = {

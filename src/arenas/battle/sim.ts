@@ -1,7 +1,7 @@
 // The battle royale's sim: the world at tick 0, and one tick of it. Pure: no clock, no Math.random, and the
 // state passed in is never changed (parts that did not change may be shared with the new one).
 
-import { createRng, nextFloat, roundTo } from "./numbers.ts";
+import { createRng, nextFloat, roundTo } from "../../numbers.ts";
 import {
   AGENT_HP,
   AGENT_RADIUS_M,
@@ -37,11 +37,12 @@ import {
 } from "./geometry.ts";
 import { getMap, type MapSpec } from "./maps.ts";
 import { perceive } from "./perceive.ts";
-import type { Action, Bullet, Config, Fighter, Held, Move, TickFacts, Turn, WorldState } from "./types.ts";
+import type { Config } from "../../arena.ts";
+import type { Action, Bullet, Fighter, Held, Move, TickFacts, Turn, WorldState } from "./types.ts";
 
 /** The world at tick 0: agents on the map's spawns in a seeded shuffle, facing the center, standing still. */
 export function spawn(config: Config, ids: string[]): WorldState {
-  const map = getMap(config.map);
+  const map = getMap(config.map ?? "");
   let rng = createRng(config.seed);
   const spawns = [...map.spawns];
   for (let i = spawns.length - 1; i > 0; i--) {
@@ -171,16 +172,18 @@ export function checkAction(raw: unknown): Action | null {
   return action;
 }
 
-/** A tick as the log keeps it: the living as [id, x, y, facing, hp], bullets in flight as [id, x, y]. */
-export type Snapshot = { agents: [string, number, number, number, number][]; bullets: [string, number, number][] };
+/** A tick as the log keeps it: the living as [id, x, y, facing, hp], bullets in flight as [id, x, y], and the bullets that hit in this step. */
+export type Snapshot = { agents: [string, number, number, number, number][]; bullets: [string, number, number][]; hits?: [by: string, target: string][] };
 
 /** Rounded as people read them, and as perceive rounds a fighter's own position and facing. */
 export function snapshot(state: WorldState): Snapshot {
+  const hits = (state.recent.at(-1)?.hits ?? []).map(({ by, target }): [string, string] => [by, target]);
   return {
     agents: state.agents
       .filter((a) => a.alive)
       .map((a) => [a.id, roundTo(a.pos.x, 2), roundTo(a.pos.y, 2), normalizeDeg(roundTo(a.facing, 1)), Math.round(a.hp)]),
     bullets: state.bullets.map((b) => [b.id, roundTo(b.pos.x, 2), roundTo(b.pos.y, 2)]),
+    ...(hits.length > 0 && { hits }),
   };
 }
 

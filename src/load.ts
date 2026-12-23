@@ -1,10 +1,10 @@
-// Battlers to field: a bot by its name, or a file's text made into a battler right here, in Node and in a
+// Battlers to field: a bot of the arena by its name, or a file's text made into a battler right here, in Node and in a
 // browser alike. Nothing fences that code in: whoever plays a match runs its battlers as their own code.
 
 import { transform } from "sucrase";
-import { BOTS } from "./bots.ts";
+import type { Create } from "./arena.ts";
+import { getArena } from "./arenas.ts";
 import type { Battler } from "./match.ts";
-import type { Create } from "./sim/types.ts";
 
 /** A battler to field: `bot/<name>`, or a name with the text of its file. */
 export type Entry = { name: string; source?: string };
@@ -20,12 +20,13 @@ const SCOPE = "const Date = undefined, performance = undefined, crypto = undefin
  * exports no function is refused with the reason. `asking` hears which fighter's code is about to run and,
  * with null, that it has returned: a loop in a battler can only be stopped from outside its thread.
  */
-export async function field(entries: Entry[], asking: (id: string | null) => void = () => {}): Promise<Battler[]> {
+export async function field(arena: string, entries: Entry[], asking: (id: string | null) => void = () => {}): Promise<Battler[]> {
+  const { bots } = getArena(arena);
   const fielded: Battler[] = [];
   for (const [i, { name, source }] of entries.entries()) {
     if (source === undefined) {
-      if (!name.startsWith("bot/") || !Object.hasOwn(BOTS, name.slice(4))) throw new Error(`"${name}" is no bot: there are ${Object.keys(BOTS).map((b) => `bot/${b}`).join(", ")}`);
-      fielded.push({ name, create: BOTS[name.slice(4)]! });
+      if (!name.startsWith("bot/") || !Object.hasOwn(bots, name.slice(4))) throw new Error(`"${name}" is no bot of ${arena}: there are ${Object.keys(bots).map((b) => `bot/${b}`).join(", ")}`);
+      fielded.push({ name, create: bots[name.slice(4)]! });
       continue;
     }
     const during = <T>(run: () => T): T => {

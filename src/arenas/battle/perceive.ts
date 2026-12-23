@@ -2,7 +2,7 @@
 // Ranges and the cone are inclusive and tested on unrounded values. Bearings are rounded to whole degrees,
 // distances to whole meters; the agent's own position and facing are rounded as in the log's snapshots.
 
-import { roundTo } from "./numbers.ts";
+import { roundTo } from "../../numbers.ts";
 import { HEAR_SHOT_RANGE_M, HEAR_STEPS_RANGE_M, HEARING_BANDS_M, MATCH_TICKS, TICK_MS, VISION_CONE_DEG, VISION_RANGE_M } from "./constants.ts";
 import { bearingTo, dist, hasLineOfSight, normalizeDeg, type Vec2 } from "./geometry.ts";
 import type { Observation, WorldState } from "./types.ts";

@@ -2,13 +2,13 @@
 
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { AGENT_HP, AGENT_RADIUS_M, BULLET_STEP_M, DECISION_TICKS, MAP_SIZE_M, MATCH_TICKS } from "../src/sim/constants.ts";
-import { circleInsideMap, circleOverlapsPolygon, fromAngle, headingTo, scale, type Vec2 } from "../src/sim/geometry.ts";
-import { getMap, MAPS, type MapSpec } from "../src/sim/maps.ts";
-import { createRng, nextFloat, roundTo } from "../src/sim/numbers.ts";
-import { perceive } from "../src/sim/perceive.ts";
-import { checkAction, ended, step } from "../src/sim/sim.ts";
-import type { Action, Bullet, Fighter, Held, Move, Turn, WorldState } from "../src/sim/types.ts";
+import { AGENT_HP, AGENT_RADIUS_M, BULLET_STEP_M, DECISION_TICKS, MAP_SIZE_M, MATCH_TICKS } from "../src/arenas/battle/constants.ts";
+import { circleInsideMap, circleOverlapsPolygon, fromAngle, headingTo, scale, type Vec2 } from "../src/arenas/battle/geometry.ts";
+import { getMap, MAPS, type MapSpec } from "../src/arenas/battle/maps.ts";
+import { createRng, nextFloat, roundTo } from "../src/numbers.ts";
+import { perceive } from "../src/arenas/battle/perceive.ts";
+import { checkAction, ended, step } from "../src/arenas/battle/sim.ts";
+import type { Action, Bullet, Fighter, Held, Move, Turn, WorldState } from "../src/arenas/battle/types.ts";
 
 const STOPPED: Held = { move: "stop", turn: "none", fire: false, target: null };
 

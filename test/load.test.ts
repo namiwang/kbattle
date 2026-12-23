@@ -3,9 +3,9 @@
 import { expect, it } from "vitest";
 import { field, type Entry } from "../src/load.ts";
 import { runMatch, type MatchLog } from "../src/match.ts";
-import { fighterRandom } from "../src/sim/numbers.ts";
+import { fighterRandom } from "../src/numbers.ts";
 
-const play = async (battlers: Entry[], asking?: (id: string | null) => void) => runMatch({ seed: 1, map: "map-1" }, await field(battlers, asking));
+const play = async (battlers: Entry[], asking?: (id: string | null) => void) => runMatch("battle", { seed: 1, map: "map-1" }, await field("battle", battlers, asking));
 const bots = (names: string[]) => names.map((name) => ({ name: `bot/${name}` }));
 const decisions = (log: MatchLog, agent: string) => log.events.flatMap((e) => (e.kind === "Decision" && e.agent === agent ? [e] : []));
 
@@ -44,10 +44,11 @@ it("a battler finds no clock, no network and no Math.random; the rest of Math is
 });
 
 it("refuses before tick 0, with the reason: text that does not compile, imports, or exports no function; an unknown bot", async () => {
-  const refused = (battler: Entry) => field([battler, ...bots(["camper"])]).then(() => "fielded", (error: Error) => error.message);
+  const refused = (battler: Entry) => field("battle", [battler, ...bots(["camper"])]).then(() => "fielded", (error: Error) => error.message);
   expect(await refused({ name: "broken.ts", source: "export default function ( {" })).toMatch(/^broken\.ts: /);
   expect(await refused({ name: "imports.ts", source: `import fs from "node:fs"; export default () => () => fs;` })).toBe("imports.ts: a battler imports nothing but types");
   expect(await refused({ name: "none.ts", source: "export const create = 1;" })).toBe("none.ts: its default export is not a function");
   expect(await refused({ name: "seven.ts", source: "export default 7;" })).toBe("seven.ts: its default export is not a function");
-  expect(await refused({ name: "bot/ghost" })).toMatch(/"bot\/ghost" is no bot/);
+  expect(await refused({ name: "bot/ghost" })).toBe('"bot/ghost" is no bot of battle: there are bot/wanderer, bot/camper');
+  expect((await field("dummy", [{ name: "bot/dice" }, { name: "bot/stubborn" }])).length).toBe(2);
 });

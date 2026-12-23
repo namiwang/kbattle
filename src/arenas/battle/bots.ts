@@ -1,8 +1,8 @@
 // The two bots: battlers the arena ships, the opponents to beat first. They read no map and count on its size.
 
-import { DECISION_TICKS, MAP_SIZE_M, MOVE_STEP_M, TICK_MS, TURN_STEP_DEG } from "./sim/constants.ts";
-import { dist, headingTo, normalizeDeg, type Vec2 } from "./sim/geometry.ts";
-import type { Action, Create, Decide, Move, Observation, Turn } from "./sim/types.ts";
+import { DECISION_TICKS, MAP_SIZE_M, MOVE_STEP_M, TICK_MS, TURN_STEP_DEG } from "./constants.ts";
+import { dist, headingTo, normalizeDeg, type Vec2 } from "./geometry.ts";
+import type { Action, Create, Decide, Move, Observation, Turn } from "./types.ts";
 
 const FIRE_CONE_DEG = 10; // a bot fires when its target is at most this far off its facing
 const STUCK_DECISIONS = 3; // decisions in a row without headway before a bot changes course

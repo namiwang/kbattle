@@ -1,66 +1,61 @@
-// A match: asks the battlers at every decision, steps the world, and logs every tick and every decision.
+// A match of any arena: asks the battlers when the arena says so, steps the world, and logs every tick and every decision.
 
-import { DECISION_TICKS } from "./sim/constants.ts";
-import { getMap } from "./sim/maps.ts";
-import { fighterRandom } from "./sim/numbers.ts";
-import { perceive } from "./sim/perceive.ts";
-import { checkAction, ended, snapshot, spawn, step, type Snapshot } from "./sim/sim.ts";
-import type { Action, Config, Create, Decide, Observation } from "./sim/types.ts";
+import type { Config, Create, Decide } from "./arena.ts";
+import { getArena } from "./arenas.ts";
+import { fighterRandom } from "./numbers.ts";
 
 /** A battler as a match fields it: `name` is what the log calls it. */
 export type Battler = { name: string; create: Create };
 
-export type MatchLog = { config: Config; battlers: string[]; events: Event[] };
+/** `snapshot`, `observation` and `action` below are the arena's own. */
+export type MatchLog = { arena: string; config: Config; battlers: string[]; events: Event[] };
 
 /** In the order things happened. A decision is logged at the tick it was made, after that tick's snapshot. */
 export type Event =
-  | { kind: "Tick"; tick: number; snapshot: Snapshot; hits?: [by: string, target: string][] } // the bullets that hit in this step
-  | { kind: "Decision"; tick: number; agent: string; observation: Observation; action?: Action; error?: string } // error: why it failed
+  | { kind: "Tick"; tick: number; snapshot: any }
+  | { kind: "Decision"; tick: number; agent: string; observation: any; action?: any; error?: string } // error: why it failed
   | { kind: "End"; tick: number; ranking: string[] };
 
 /**
- * Plays one match and returns its log. Fighters are a0, a1, … in list order. A battler that throws, at the
- * start or at a decision, or answers what is not an action, fails that decision: its fighter keeps doing
- * what it was doing. The same config and battlers give the same log.
+ * Plays one match of the arena `name` and returns its log. Fighters are a0, a1, … in list order. A battler
+ * that throws, at the start or at a decision, or answers what is not an action, fails that decision; what
+ * that does to its fighter is the arena's to say. The same arena, config and battlers give the same log.
  */
-export async function runMatch(config: Config, battlers: Battler[], onEvent?: (event: Event) => void): Promise<MatchLog> {
-  if (battlers.length < 2 || battlers.length > 16) throw new Error(`a match takes 2 to 16 battlers, not ${battlers.length}`);
-  const { width, height, obstacles } = getMap(config.map);
-  const map = { width, height, obstacles: obstacles.map((o) => o.vertices) };
+export async function runMatch(name: string, config: Config, battlers: Battler[], onEvent?: (event: Event) => void): Promise<MatchLog> {
+  const arena = getArena(name);
+  const [min, max] = arena.fighters;
+  if (battlers.length < min || battlers.length > max) throw new Error(`a match of ${name} takes ${min} to ${max} battlers, not ${battlers.length}`);
+  if (arena.maps.length === 0 ? config.map !== undefined : !arena.maps.includes(config.map ?? "")) throw new Error(arena.maps.length === 0 ? `${name} has no maps` : `no map "${config.map}" in ${name}: there are ${arena.maps.join(", ")}`);
   const ids = battlers.map((_, i) => `a${i}`);
-  const log: MatchLog = { config, battlers: battlers.map((b) => b.name), events: [] };
+  const log: MatchLog = { arena: name, config, battlers: battlers.map((b) => b.name), events: [] };
   const emit = (event: Event): void => {
     log.events.push(event);
     onEvent?.(event);
   };
 
+  let state = arena.start(config, ids);
   const decides = new Map<string, Decide>();
   for (const [i, id] of ids.entries()) {
-    const init = { id, map: structuredClone(map), random: fighterRandom(config.seed, i) };
+    const init = { ...structuredClone(arena.tell(state, id)), id, random: fighterRandom(config.seed, i) };
     const made = await attempt(() => battlers[i]!.create(init));
     decides.set(id, "error" in made ? () => { throw made.error; } : made.value); // prettier-ignore
   }
 
-  let state = spawn(config, ids);
-  emit({ kind: "Tick", tick: 0, snapshot: snapshot(state) });
-  for (;;) {
-    const actions: Record<string, Action> = {};
-    if (state.tick % DECISION_TICKS === 0) {
-      for (const id of ids) {
-        if (!state.agents.find((a) => a.id === id)!.alive) continue;
-        const observation = perceive(state, id);
-        const made = await attempt(() => decides.get(id)!(structuredClone(observation)));
-        const action = "error" in made ? null : checkAction(made.value);
-        if (action) actions[id] = action;
-        emit({ kind: "Decision", tick: state.tick, agent: id, observation, ...(action ? { action } : { error: "error" in made ? text(made.error) : "not an action" }) });
-      }
+  emit({ kind: "Tick", tick: 0, snapshot: arena.snapshot(state) });
+  for (let tick = 0; ; ) {
+    const actions: Record<string, object> = {};
+    for (const id of arena.asks(state)) {
+      const observation = arena.see(state, id);
+      const made = await attempt(() => decides.get(id)!(structuredClone(observation)));
+      const action = "error" in made ? null : arena.check(made.value);
+      if (action) actions[id] = action;
+      emit({ kind: "Decision", tick, agent: id, observation, ...(action ? { action } : { error: "error" in made ? text(made.error) : "not an action" }) });
     }
-    state = step(state, actions);
-    const hits = state.recent.at(-1)!.hits.map(({ by, target }): [string, string] => [by, target]);
-    emit({ kind: "Tick", tick: state.tick, snapshot: snapshot(state), ...(hits.length > 0 && { hits }) });
-    const ranking = ended(state);
+    state = arena.step(state, actions);
+    emit({ kind: "Tick", tick: ++tick, snapshot: arena.snapshot(state) });
+    const ranking = arena.ended(state);
     if (ranking) {
-      emit({ kind: "End", tick: state.tick, ranking });
+      emit({ kind: "End", tick, ranking });
       return log;
     }
   }

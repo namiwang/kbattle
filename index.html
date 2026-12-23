@@ -5,7 +5,7 @@
   <title>abarena</title>
   <style>
     body { margin: 0; display: flex; gap: 16px; padding: 16px; font: 13px/1.4 system-ui, sans-serif; background: #111; color: #ddd; }
-    aside { width: 340px; display: flex; flex-direction: column; gap: 10px; }
+    aside, #bots { width: 340px; display: flex; flex-direction: column; gap: 10px; }
     label { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
     input, select, button, textarea { font: inherit; background: #222; color: #ddd; border: 1px solid #444; padding: 3px 6px; }
     input[type=number] { width: 70px; }
@@ -22,12 +22,12 @@
 <body>
   <aside>
     <b>abarena</b>
-    <label>map <select id="map"></select></label>
+    <label>arena <select id="arena"></select></label>
+    <label id="maps">map <select id="map"></select></label>
     <label>seed <input id="seed" type="number" min="0" placeholder="random" /></label>
-    <label>wanderers <input id="wanderers" type="number" min="0" max="16" value="8" /></label>
-    <label>campers <input id="campers" type="number" min="0" max="16" value="8" /></label>
+    <div id="bots"></div>
     <label>your battler <input id="mine" type="number" min="0" max="16" value="0" /></label>
-    <textarea id="source" spellcheck="false" placeholder="Paste a battler here, or drop its .ts file on the page. See BATTLER.md."></textarea>
+    <textarea id="source" spellcheck="false" placeholder="Paste a battler here, or drop its .ts file on the page. See BATTLER.md and the arena's README."></textarea>
     <div class="row">
       <button id="run">Run</button>
       <button id="open">Open a log</button>
@@ -35,7 +35,7 @@
     </div>
     <small>Drop a log from <code>pnpm match --log</code> on the page to watch it.</small>
     <div id="result"></div>
-    <b>selected fighter</b> <small>(click one on the map)</small>
+    <b>selected fighter</b> <small>(click one)</small>
     <pre id="panel">—</pre>
   </aside>
   <main>
